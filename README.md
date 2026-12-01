@@ -25,9 +25,27 @@ flowchart LR
 | `models/`、`outputs/figures/` | 正式模型及元数据、评估插图 |
 | `tests/`、`TODO.md` | 原有接口检查、V2 HTTP 联调检查和项目待办 |
 
-## 安装与启动
+## 日常启动
 
-在 Windows PowerShell 中进入项目根目录。使用已有的 Conda Python 3.11 环境，本机验证使用 `audio_env`。前端支持 Node.js 20.19 及以上的 20.x、22.13 及以上的 22.x，或 24 及以上版本。
+依赖装好后，打开两个 PowerShell 终端，分别进入对应目录。后端终端使用已装依赖的 Conda 环境，本机为 `audio_env`。
+
+**后端终端（`backend/`）**
+
+```powershell
+python -m uvicorn backend.main:app --app-dir ..
+```
+
+**前端终端（`frontend/`）**
+
+```powershell
+npm.cmd run dev
+```
+
+打开前端终端显示的地址，通常是 `http://localhost:5173`。点击“运行模拟识别”即可联调。浏览器由 Vite 代理连接后端，后端的接口文档位于 `http://127.0.0.1:8000/docs`。
+
+## 首次安装
+
+首次使用或依赖变更时，在项目根目录执行以下命令。使用已有的 Python 3.11 Conda 环境。前端支持 Node.js 20.19 及以上的 20.x、22.13 及以上的 22.x，或 24 及以上版本。
 
 ```powershell
 conda activate audio_env
@@ -35,19 +53,9 @@ python -m pip install -r requirements.txt
 npm.cmd --prefix frontend ci
 ```
 
-启动 FastAPI，默认在 `127.0.0.1:8000` 提供 `/api/v2` 和 `/docs`。
+## Streamlit 独立联调
 
-```powershell
-python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
-```
-
-另开一个 PowerShell 在项目根目录启动 Vue，打开 `http://127.0.0.1:5173`。Vite 将 `/api/v2` 请求转发到 FastAPI。点击“运行模拟识别”即可联调，上传 MP3 后可检查正式接口的待接入响应。
-
-```powershell
-npm.cmd --prefix frontend run dev -- --host 127.0.0.1 --port 5173 --strictPort
-```
-
-单独运行 Streamlit 时，从其页面选择“模拟联调”。
+在项目根目录运行以下命令，然后在页面选择“模拟联调”。
 
 ```powershell
 python -m streamlit run app.py
