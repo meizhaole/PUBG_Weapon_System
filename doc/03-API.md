@@ -1,6 +1,6 @@
 # 前后端 HTTP 接口 V2.0
 
-Vue 通过同源路径 `/api/v2` 请求 FastAPI。开发时由 Vite 将该路径转发到 `http://127.0.0.1:8000`，启动方式见 [README.md](README.md)。FastAPI 提供 `/docs`、`/redoc` 和 `/openapi.json`，这里同时记录尚未实现的接口契约。字段定义见 [DATA_SCHEMA.md](DATA_SCHEMA.md)。
+Vue 通过同源路径 `/api/v2` 请求 FastAPI。开发时由 Vite 将该路径转发到 `http://127.0.0.1:8000`，启动方式见 [README.md](../README.md)。FastAPI 提供 `/docs`、`/redoc` 和 `/openapi.json`，这里同时记录尚未实现的接口契约。字段定义见 [04-DATA_SCHEMA.md](04-DATA_SCHEMA.md)。
 
 ## 1. 请求与响应
 
@@ -50,6 +50,18 @@ Vue 通过同源路径 `/api/v2` 请求 FastAPI。开发时由 Vite 将该路径
 | `available` | `upload`、`mock_prediction`、`weapon_catalog` |
 | `pending` | `prediction`、`audio_features`、`audio_charts`、`weapon_management`、`players`、`inventory`、`history` |
 
+### 玩家登录
+
+登录页待 A 实现。现有玩家接口仍返回 `501`，前端收到待接入响应时应留在登录页并提示。课堂单机演示可以先做按编号进入的流程。
+
+1. 玩家输入已分配的字符串编号，例如 `20260001`。前端调用 `GET /players/{player_id}`，由后端查询玩家是否存在。编号格式有误时，前端按 `422` 提示重新输入。接入玩家查询后，编号格式正确但查不到时返回 `404` 并提示玩家不存在。
+2. 查到玩家后，前端使用返回的 `Player` 作为当前玩家，进入主界面并显示昵称。未建档的玩家可单独填写昵称，通过 `POST /players` 创建玩家，由系统分配编号。退出或切换时清除当前玩家及其库存和历史视图。
+3. 主界面用当前玩家的编号请求库存和历史。后端按查验通过的编号查询对应记录。正式预测成功写入历史的条件见下节。
+
+这套流程用于课堂身份选择，只检查编号对应的玩家是否存在。如果老师要求通过密码证明身份，由 A 确认验收要求后再设计认证流程。[玩家字段](04-DATA_SCHEMA.md#player)
+
+接入后用两个不同玩家验收。有效编号能进入并显示正确昵称，未知编号留在登录页，退出后可重新进入。切换后，库存和历史显示对应玩家的数据。
+
 ### 音频上传
 
 `file` 的扩展名须为 `.mp3`，大小写不敏感。要求文件非空，大小最多 20 MiB（20,971,520 字节）。这些检查在上传时执行，解码由后续音频处理接口负责。
@@ -93,13 +105,13 @@ Vue 通过同源路径 `/api/v2` 请求 FastAPI。开发时由 Vite 将该路径
 }
 ~~~
 
-正式接口按上传编号查找文件并调用 `predict_mp3()`。本阶段正式预测和历史写入均待接入。接入玩家关联后，A 在正式预测成功且已核对 `player_id` 时写入历史。模拟结果与预测失败均不写入历史。
+正式接口当前接收 `{audio_id}`，按上传编号查找文件并调用 `predict_mp3()`。正式预测和历史写入均待接入。A 在实现历史写入前需确认正式预测如何关联当前玩家。接入后，正式预测成功且后端查验 `player_id` 有效时，才将该玩家编号、上传原始文件名和模型返回原始标签写入历史。模拟结果与预测失败均不写入历史。[历史字段](04-DATA_SCHEMA.md#historyrecord)
 
 ### 音频特征与 ECharts 序列
 
-特征提取可以省略请求体或传 `{}`，此时选择 `basic`。传入 `feature_set` 时可选 `"basic"` 或 `"basic_mfcc"`。成功响应见 [AudioFeatures](DATA_SCHEMA.md#audiofeatures)。
+特征提取可以省略请求体或传 `{}`，此时选择 `basic`。传入 `feature_set` 时可选 `"basic"` 或 `"basic_mfcc"`。成功响应见 [AudioFeatures](04-DATA_SCHEMA.md#audiofeatures)。
 
-图表接口为 ECharts 预留时域波形和单边幅度频谱的坐标序列。图表接入需与 B 确认取样和幅值口径。独立 Streamlit 工具继续使用 `plot_audio()` 返回的两张 Matplotlib 图。坐标定义见 [AudioCharts](DATA_SCHEMA.md#audiocharts)。
+图表接口为 ECharts 预留时域波形和单边幅度频谱的坐标序列。图表接入需与 B 确认取样和幅值口径。独立 Streamlit 工具继续使用 `plot_audio()` 返回的两张 Matplotlib 图。坐标定义见 [AudioCharts](04-DATA_SCHEMA.md#audiocharts)。
 
 ## 3. 异常处理
 

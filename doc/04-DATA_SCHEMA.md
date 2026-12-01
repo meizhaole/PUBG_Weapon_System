@@ -1,6 +1,6 @@
 # 统一数据结构 V2.0
 
-V2.0 统一 Python、HTTP JSON 和前端 TypeScript 的字段结构。课程数据的编号、武器名称、原始标签与状态文件沿用原项目 ID 与标签规范 V1.0。HTTP 路由见 [API.md](API.md)。
+V2.0 统一 Python、HTTP JSON 和前端 TypeScript 的字段结构。课程数据的编号、武器名称、原始标签与状态文件沿用原项目 ID 与标签规范 V1.0。HTTP 路由见 [03-API.md](03-API.md)。
 
 ## 1. 武器与标签
 
@@ -69,6 +69,8 @@ B 提取特征、C 训练与预测时保留全 38 类，包括 `nogun`。C 通�
 | `inventory` | `dict[int, int]` | `Inventory` 对象 | 按武器编号记录当前弹药数，初始为空对象。 |
 
 `player_id` 分配后固定，重启后沿用状态文件中的下一序号。四位序号从 `0001` 开始，分配完 `9999` 后提示已用完。
+
+待接入的课堂登录页沿用这个编号作为查询输入。后端查到玩家后，页面使用返回的 `player_id` 和 `nickname` 来标记当前玩家。库存对象和历史记录按同一个编号关联。[玩家登录流程](03-API.md#玩家登录)
 
 ### Inventory
 
@@ -140,7 +142,7 @@ B 提取特征、C 训练与预测时保留全 38 类，包括 `nogun`。C 通�
 | `feature_set` | `FeatureSet` | `'basic' \| 'basic_mfcc'` | 本次分析选择的特征集合。 |
 | `features` | `dict[str, float]` | `Record<string, number>` | 特征名到有限数字的对象，键沿用 B 的接口列名。 |
 
-列名及统计含义见 [INTERFACE.md](INTERFACE.md#特征提取)。
+列名及统计含义见 [02-INTERFACE.md](02-INTERFACE.md#特征提取)。
 
 ### AudioCharts
 
@@ -149,4 +151,4 @@ B 提取特征、C 训练与预测时保留全 38 类，包括 `nogun`。C 通�
 | `waveform` | `list[tuple[float, float]]` | `[number, number][]` | 二元点由秒和时域幅度组成，按时间升序排列。 |
 | `spectrum` | `list[tuple[float, float]]` | `[number, number][]` | 二元点由赫兹和单边频谱幅值组成，按频率升序排列。 |
 
-JSON 以二元素数组表示每个点。坐标均为有限数字，可直接交给 ECharts 折线序列。特征与图表字段均为预留的成功数据，接入状态见 [API.md](API.md)。
+JSON 以二元素数组表示每个点。坐标均为有限数字，可直接交给 ECharts 折线序列。特征与图表字段均为预留的成功数据，接入状态见 [03-API.md](03-API.md)。

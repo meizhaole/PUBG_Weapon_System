@@ -1,12 +1,12 @@
 # 三人协作接口 V2.0
 
-本文件约定三人分工、Python 函数和联调验收。浏览器与 FastAPI 的路由见 [API.md](API.md)，字段、编号和标签沿用 [DATA_SCHEMA.md](DATA_SCHEMA.md) 中的项目规范。
+本文件约定三人分工、Python 函数和联调验收。浏览器与 FastAPI 的路由见 [03-API.md](03-API.md)，字段、编号和标签见 [04-DATA_SCHEMA.md](04-DATA_SCHEMA.md)。
 
 ## 1. 分工
 
 | 负责人 | 文件 | 交接内容 |
 | --- | --- | --- |
-| A · 界面、信息管理与联调 | `frontend/`、`backend/`、`app.py`、`weapon_manager.py`、`config/label_map.json` | 维护 Vue、FastAPI 和独立 Streamlit 入口。调用 B、C 的接口，负责武器、玩家、库存、历史及状态管理。 |
+| A · 界面、信息管理与联调 | `frontend/`、`backend/`、`app.py`、`weapon_manager.py`、`config/label_map.json` | 维护 Vue、FastAPI 和独立 Streamlit 入口。调用 B、C 的接口，负责玩家登录页、武器和玩家管理、库存、历史及状态管理。 |
 | B · 音频与特征 | `audio_features.py` | 给 A 交付两张 Matplotlib 图，给 C 交付特征函数、批量特征表和提取配置。 |
 | C · 训练、评估与预测 | `train.py`、`predict.py` | 交付训练流水线、评估结果、模型文件和有序特征元数据，给 A 提供单文件预测。 |
 
@@ -24,7 +24,7 @@ flowchart LR
     C -. 单条特征 .-> Extract
 ~~~
 
-虚线表示待接入的正式处理。本阶段先验证网页上传、模拟识别、Excel 查库和状态查询。启动步骤见 [README.md](README.md)。
+虚线表示待接入的正式处理。本阶段先验证网页上传、模拟识别、Excel 查库和状态查询。启动步骤见 [README.md](../README.md)。
 
 ## 2. 音频路径交接
 
@@ -37,6 +37,12 @@ flowchart LR
 | B、C 脚本或批量处理 | 调用方从项目根目录拼接路径，区分 `gun_sound_train/` 和 `gun_sound_test/`。 | 课程录音保存在 `data/gun_sound_v2/`。 |
 
 组内用项目相对路径交接同一段录音，例如 `data/gun_sound_v2/gun_sound_test/kar_0m_center_0552.mp3`。根目录脚本可用 `Path(__file__).resolve().parent` 获取项目位置。页面上传时，A 保留原始文件名用于展示和后续历史写入。
+
+### 课程演示的音频选择
+
+先用已有的上传按钮。演示前从老师提供的测试录音里挑几段放进本机的演示文件夹，现场点击“选择 MP3 文件”，打开该文件夹并上传。这能复用已经联调的流程，也方便换文件重复演示。当前 `data/` 已经有课程 Excel 和 CSV。拿到老师发的原始录音后，解压到 `data/gun_sound_v2/`，保留原来的训练和测试子目录及文件名。
+
+如果老师要求网页内直接选样例，或需让多人用同一组文件重复演示，再加网页样例列表。列表可显示“样例 01”等名称，同时在后台保留课程原始文件名和标签。选中样例后仍走同一套音频处理流程。
 
 ## 3. B 的 Python 接口
 
@@ -54,7 +60,7 @@ def plot_audio(audio_path: str) -> tuple[Figure, Figure]:
 - 返回顺序固定为时域波形图、单边幅度频谱图，横轴分别使用秒和赫兹。
 - B 返回 Matplotlib `Figure`，绘图函数内不弹窗。Streamlit 继续通过 `st.pyplot` 展示并关闭两个图对象。
 - 路径无法读取时抛出 `OSError`，音频为空、损坏或无法解码时抛出 `ValueError`。
-- ECharts 所需的可序列化数据由 A 与 B 确认后接入单独的图表接口，`plot_audio()` 的输入、返回值及 Streamlit 调用保持原约定。预留的响应结构见 [API.md](API.md)。
+- ECharts 所需的可序列化数据由 A 与 B 确认后接入单独的图表接口，`plot_audio()` 的输入、返回值及 Streamlit 调用保持原约定。预留的响应结构见 [03-API.md](03-API.md)。
 
 ### 特征提取
 
@@ -99,11 +105,11 @@ def mock_prediction() -> PredictionResult:
 - C 可以用课程训练 CSV 拟合基线，用课程测试 CSV 做最终评估。部署模型使用 B 正式特征流程生成的训练输入。保留课程 `weapon` 列的全部 38 类标签，用已约定的声学列作为模型输入。文件名、距离 `distance_m` 和 `distance_label`、方向 `direction`、样本编号用于追溯或评估分析。
 - C 成对交付 `models/best_model.joblib` 和 `models/feature_columns.json`。模型包含预处理和分类器。元数据至少含 `model_name`、`feature_set` 和有序 `feature_columns`。C 同步交付评估结果和依赖版本，图表放在 `outputs/figures/`。
 - `predict_mp3()` 按元数据调用 B，按有序列名组装单条输入。文件、解码、模型和特征错误通过失败的 `PredictionResult` 返回，缺列或非有限特征值也按失败处理。A 展示错误并跳过库存查询和历史写入。
-- `mock_prediction()` 已可独立联调，固定返回 `m4`，模型名为 `mock`，置信度为 `None`。正式训练和预测当前待实现。字段定义见 [DATA_SCHEMA.md](DATA_SCHEMA.md#predictionresult)。
+- `mock_prediction()` 已可独立联调，固定返回 `m4`，模型名为 `mock`，置信度为 `None`。正式训练和预测当前待实现。字段定义见 [04-DATA_SCHEMA.md](04-DATA_SCHEMA.md#predictionresult)。
 
 ## 5. A 的 Python 接口
 
-`WeaponManager(project_dir: Path = PROJECT_DIR)` 从 `project_dir` 定位课程 Excel、标签映射和状态文件。`Weapon`、`Player` 与 `HistoryRecord` 沿用 [DATA_SCHEMA.md](DATA_SCHEMA.md)。
+`WeaponManager(project_dir: Path = PROJECT_DIR)` 从 `project_dir` 定位课程 Excel、标签映射和状态文件。`Weapon`、`Player` 与 `HistoryRecord` 见 [04-DATA_SCHEMA.md](04-DATA_SCHEMA.md)。
 
 | 方法 | 当前状态 |
 | --- | --- |
@@ -115,6 +121,8 @@ def mock_prediction() -> PredictionResult:
 | `add_history(player_id: str, audio_file: str, dataset_label: str) -> HistoryRecord` | 历史写入待接入，由 A 分配编号、记录时间并查询武器编号。 |
 | `get_history(player_id: str) -> list[HistoryRecord]` | 历史查询待接入。 |
 
+玩家登录页由 A 开发，当前待实现。建议先做课堂单机流程。学生输入已有的 `player_id`，由 FastAPI 查到玩家后进入当前玩家页面。新玩家另走创建流程，系统按原规则分配编号。库存和历史归属当前玩家，正式预测成功时才写入该玩家的历史。若老师还要求账号密码，先确认验收项再约定认证接口。详见 [玩家登录](03-API.md#玩家登录)。
+
 ## 6. 协作与验收
 
 A、B、C 先核对标签映射，随后按分工交付。需要调整签名、返回字段或错误约定时，先在本文件写明原因、原接口与新接口的差异、受影响的调用方和数据，再由相关组员确认并重跑联调用例。HTTP 和数据结构有变更时，同步更新对应文档与前端 TypeScript 类型。
@@ -124,11 +132,11 @@ A、B、C 先核对标签映射，随后按分工交付。需要调整签名、�
 | 本阶段骨架 | Vue 和 Streamlit 模拟识别显示 `m4`、M416 和模拟标识。Vue 可上传文件和读状态，待接入的正式接口返回明确提示。 |
 | B 特征交接 | 同一个 MP3 的批量和单条特征列一致，数值落在 B、C 约定的误差内，Streamlit 可显示两张 Matplotlib 图。 |
 | C 模型交接 | 同一个 MP3 的单条接口和训练流水线推理标签一致，特征集合、列名和顺序与元数据相符。 |
-| A 业务接入 | 验证同一玩家有库存、无库存、库外标签和 `nogun`。同一文件两次成功识别使用独立历史编号。 |
+| A 业务接入 | 有效玩家编号可进入，未知编号有提示。切换玩家后库存与历史随玩家变化。验证有库存、无库存、库外标签和 `nogun`。同一文件两次成功识别使用独立历史编号。 |
 | 异常与恢复 | 损坏 MP3、缺模型或识别失败有明确提示。模拟与失败操作均不写入识别历史。持久化接入后验证切换玩家和进程重启。 |
 
 ## 7. V2.0 变更
 
 - 新增 Vue 联调页面和 FastAPI HTTP 接口，Streamlit 仍可独立启动。
 - HTTP 契约、数据结构与协作函数分别维护。本版本新增上传编号 `audio_id`，原有编号、标签、数据路径和 B、C 函数签名沿用 V0.6 约定。
-- 系统状态、上传、模拟预测与读武器目录可用。正式预测、音频特征和 ECharts 序列、写武器目录、玩家、库存及历史按现阶段状态预留。
+- 系统状态、上传、模拟预测与读武器目录可用。正式预测、音频特征和 ECharts 序列、写武器目录、玩家登录与管理、库存及历史待接入。
