@@ -1,0 +1,16 @@
+AGENTS.md
+.conda/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.py[cod]
+/data/*.xlsx
+/data/*.csv
+/data/*.json
+/data/gun_sound_v2/
+/models/*
+!/models/.gitkeep
+/outputs/*
+!/outputs/figures/
+/outputs/figures/*
+!/outputs/figures/.gitkeep

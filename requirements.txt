@@ -1,0 +1,13 @@
+# 老师提供的课程依赖
+numpy
+pandas
+scikit-learn
+librosa
+tqdm
+soundfile
+matplotlib
+seaborn
+
+# 界面与 Excel 读取
+streamlit==1.44.1
+openpyxl==3.1.5
