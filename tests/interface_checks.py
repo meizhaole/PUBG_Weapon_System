@@ -1,5 +1,9 @@
 """验证协作骨架可以独立导入并遵守模拟结果约定。"""
 
+from unittest.mock import patch
+
+import matplotlib.pyplot as plt
+import numpy as np
 import tempfile
 import unittest
 from pathlib import Path
@@ -40,12 +44,21 @@ class InterfaceTests(unittest.TestCase):
         self.assertIsNone(result["model_name"])
         self.assertIn("尚未接入", result["error"])
 
-    def test_b_entry_points_explicitly_mark_pending_work(self):
-        with self.assertRaises(NotImplementedError):
-            plot_audio("sample.mp3")
-        with self.assertRaises(NotImplementedError):
-            extract_features("sample.mp3", "basic_mfcc")
-        self.assertEqual(len(BASIC_FEATURE_COLUMNS), 10)
+    def test_audio_interfaces_return_figures_and_basic_features(self):
+        sample_rate = 8000
+        time_axis = np.arange(4096) / sample_rate
+        samples = np.sin(2 * np.pi * 1000 * time_axis)
+
+        with patch("audio_features._load_audio", return_value=(samples, sample_rate)):
+            waveform, spectrum = plot_audio("sample.mp3")
+            self.addCleanup(plt.close, waveform)
+            self.addCleanup(plt.close, spectrum)
+            features = extract_features("sample.mp3")
+
+        self.assertEqual(waveform.axes[0].get_xlabel(), "Time (s)")
+        self.assertEqual(spectrum.axes[0].get_xlabel(), "Frequency (Hz)")
+        self.assertEqual(tuple(features), BASIC_FEATURE_COLUMNS)
+        self.assertTrue(np.isfinite(list(features.values())).all())
 
     def test_label_mapping_reads_workbook_and_handles_unknown_labels(self):
         with tempfile.TemporaryDirectory() as directory:
