@@ -1,17 +1,38 @@
-"""验证 V2 模拟联调、上传引用及明确的待接入状态。"""
+"""验证 V2 联调、玩家登录、库存隔离与持久化。"""
 
+import json
 import unittest
+from pathlib import Path
+from shutil import copyfile
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
+from openpyxl import Workbook
 
-from backend.main import app
+from backend.main import create_app
+from weapon_manager import WeaponManager
 
 
 class ApiTests(unittest.TestCase):
     def setUp(self):
+        self.project_dir = Path(self.enterContext(TemporaryDirectory()))
+        (self.project_dir / "config").mkdir()
+        (self.project_dir / "data").mkdir()
+        copyfile(
+            Path(__file__).resolve().parents[1] / "config" / "label_map.json",
+            self.project_dir / "config" / "label_map.json",
+        )
+        workbook = Workbook()
+        workbook.active.append(("Number", "Name", "Damage"))
+        for index, name in enumerate(("M249", "M416", "M16A4", "AUG", "AKM", "98K"), 1):
+            workbook.active.append((index, name, 40))
+        workbook.save(self.project_dir / "data" / "Arms.xlsx")
+        workbook.close()
+        self.app = create_app(self.project_dir)
         self.client = self.enterContext(
-            TestClient(app, base_url="http://localhost/api/v2/")
+            TestClient(self.app, base_url="http://localhost/api/v2/")
         )
 
     def assert_api_error(self, response, status, code):
@@ -22,6 +43,8 @@ class ApiTests(unittest.TestCase):
         status = self.client.get("status").json()["data"]
         self.assertEqual(status["api_version"], "2.0")
         self.assertEqual(status["capabilities"]["mock_prediction"], "available")
+        self.assertEqual(status["capabilities"]["players"], "available")
+        self.assertEqual(status["capabilities"]["inventory"], "available")
         self.assertEqual(status["capabilities"]["prediction"], "pending")
 
         catalog = self.client.get("weapons").json()["data"]
@@ -72,7 +95,6 @@ class ApiTests(unittest.TestCase):
         )
         for route in (
             "players",
-            "players/20260001/inventory",
             "players/20260001/history",
         ):
             with self.subTest(route=route):
@@ -99,6 +121,136 @@ class ApiTests(unittest.TestCase):
             404,
             "AUDIO_NOT_FOUND",
         )
+
+    def test_demo_player_login_switch_and_inventory_isolation(self):
+        first = "players/20260001/inventory"
+        second = "players/20260002/inventory"
+        self.assert_api_error(self.client.get(first), 401, "UNAUTHENTICATED")
+        self.assert_api_error(
+            self.client.post(
+                "auth/login", json={"player_id": "20260001", "password": "错误密码"}
+            ),
+            401,
+            "INVALID_CREDENTIALS",
+        )
+        first_login = self.client.post(
+            "auth/login", json={"player_id": "20260001", "password": "666666"}
+        )
+        self.assertEqual(first_login.status_code, 200, first_login.text)
+        self.assertIn("HttpOnly", first_login.headers["set-cookie"])
+        self.assertEqual(
+            first_login.json()["data"]["inventory"], {"1": 50, "2": 30, "6": 5}
+        )
+        catalog = self.client.get("weapons").json()["data"]
+        stocked_categories = {
+            weapon["category"]
+            for weapon in catalog
+            if str(weapon["weapon_id"]) in first_login.json()["data"]["inventory"]
+        }
+        self.assertEqual(stocked_categories, {"轻机枪", "突击步枪", "栓动狙击步枪"})
+        self.assertEqual(self.client.get("auth/me").json(), first_login.json())
+        self.assert_api_error(self.client.get(second), 403, "FORBIDDEN")
+
+        self.assertEqual(self.client.post("auth/logout").json(), {"data": None})
+        self.assert_api_error(self.client.get("auth/me"), 401, "UNAUTHENTICATED")
+        second_login = self.client.post(
+            "auth/login", json={"player_id": "20260002", "password": "666666"}
+        )
+        self.assertEqual(second_login.json()["data"]["inventory"], {})
+        self.assert_api_error(
+            self.client.put(f"{first}/2", json={"ammo": 5}), 403, "FORBIDDEN"
+        )
+        for bad_ammo in (-1, True, 0.5, "12", 2**53):
+            with self.subTest(bad_ammo=bad_ammo):
+                self.assert_api_error(
+                    self.client.put(f"{second}/2", json={"ammo": bad_ammo}),
+                    422,
+                    "VALIDATION_ERROR",
+                )
+        self.assert_api_error(
+            self.client.put(f"{second}/99", json={"ammo": 8}), 404, "WEAPON_NOT_FOUND"
+        )
+        self.assertEqual(
+            self.client.put(f"{second}/2", json={"ammo": 0}).json(), {"data": {"2": 0}}
+        )
+        self.assertEqual(self.client.get(second).json(), {"data": {"2": 0}})
+        self.assertEqual(self.client.delete(f"{second}/2").json(), {"data": {}})
+        self.assertEqual(self.client.delete(f"{second}/2").json(), {"data": {}})
+        self.assertEqual(self.client.delete(f"{second}/99").json(), {"data": {}})
+
+    def test_player_and_inventory_survive_restart(self):
+        body = {"nickname": " 测试玩家 ", "password": "我的密码"}
+        registration = self.client.post("players", json=body)
+        self.assertEqual(registration.status_code, 201, registration.text)
+        self.assertEqual(
+            registration.json()["data"],
+            {"player_id": "20260003", "nickname": "测试玩家", "inventory": {}},
+        )
+        login = {"player_id": "20260003", "password": body["password"]}
+        self.assertEqual(self.client.post("auth/login", json=login).status_code, 200)
+        inventory_path = "players/20260003/inventory"
+        self.assertEqual(
+            self.client.put(f"{inventory_path}/6", json={"ammo": 12}).json(),
+            {"data": {"6": 12}},
+        )
+        state = json.loads(
+            (self.project_dir / "data" / "state.json").read_text(encoding="utf-8")
+        )
+        self.assertNotIn("password", state["players"]["20260003"])
+        self.assertNotEqual(
+            state["player_credentials"]["20260003"]["digest"], body["password"]
+        )
+        self.assertNotEqual(
+            state["player_credentials"]["20260001"],
+            state["player_credentials"]["20260002"],
+        )
+        session_id = self.client.cookies.get("pubg_session")
+        with TestClient(
+            create_app(self.project_dir), base_url="http://localhost/api/v2/"
+        ) as restarted:
+            self.assert_api_error(
+                restarted.get(
+                    "auth/me", headers={"Cookie": f"pubg_session={session_id}"}
+                ),
+                401,
+                "UNAUTHENTICATED",
+            )
+            self.assertEqual(restarted.post("auth/login", json=login).status_code, 200)
+            self.assertEqual(restarted.get(inventory_path).json(), {"data": {"6": 12}})
+
+    def test_failed_save_keeps_previous_inventory(self):
+        manager = self.app.state.weapon_manager
+        state_before = manager.state_path.read_bytes()
+        with (
+            patch.object(manager, "_write_state", side_effect=OSError("无法写盘")),
+            self.assertRaises(OSError),
+        ):
+            manager.set_inventory("20260002", 2, 9)
+        self.assertEqual(manager.get_inventory("20260002"), {})
+        self.assertEqual(manager.state_path.read_bytes(), state_before)
+
+    def test_old_state_keeps_existing_players_and_other_data(self):
+        manager = WeaponManager(self.project_dir)
+        old_state = {
+            "next_player_seq": 2,
+            "next_history_id": 5,
+            "weapons": {"2": {"weapon_id": 2, "weapon_name": "M416"}},
+            "players": {"20260009": {"nickname": "已有玩家", "inventory": {"2": 0}}},
+            "history": [{"history_id": 4, "player_id": "20260009"}],
+        }
+        manager.state_path.write_text(
+            json.dumps(old_state, ensure_ascii=False), encoding="utf-8"
+        )
+        manager.initialize_data()
+        self.assertIsNone(manager.get_player("20260001"))
+        self.assertEqual(manager.get_inventory("20260009"), {2: 0})
+        self.assertEqual(
+            manager.register_player("下一位", "test").player_id, "20260010"
+        )
+        state = json.loads(manager.state_path.read_text(encoding="utf-8"))
+        self.assertEqual(state["weapons"], old_state["weapons"])
+        self.assertEqual(state["history"], old_state["history"])
+        self.assertEqual(state["next_history_id"], 5)
 
 
 if __name__ == "__main__":

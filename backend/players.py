@@ -1,0 +1,136 @@
+"""玩家登录、创建和当前玩家的库存接口。"""
+
+from secrets import token_urlsafe
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Request, Response
+from fastapi import Path as PathParam
+
+from weapon_manager import PLAYER_ID_PATTERN, Player
+
+from .errors import ApiError
+from .schemas import (
+    ErrorResponse,
+    Inventory,
+    InventoryRequest,
+    LoginRequest,
+    PlayerCreateRequest,
+    PlayerData,
+    Success,
+)
+
+SESSION_COOKIE = "pubg_session"
+API_PREFIX = "/api/v2"
+AUTH_ERRORS = {401: {"model": ErrorResponse}}
+OWNER_ERRORS = {**AUTH_ERRORS, 403: {"model": ErrorResponse}}
+INVENTORY_ERRORS = {**OWNER_ERRORS, 404: {"model": ErrorResponse}}
+
+router = APIRouter(prefix=API_PREFIX, responses={422: {"model": ErrorResponse}})
+PlayerId = Annotated[str, PathParam(pattern=PLAYER_ID_PATTERN)]
+
+
+def current_player(request: Request) -> Player:
+    session_id = request.cookies.get(SESSION_COOKIE)
+    player_id = request.app.state.sessions.get(session_id)
+    if player_id is not None:
+        player = request.app.state.weapon_manager.get_player(player_id)
+        if player is not None:
+            return player
+    raise ApiError(401, "UNAUTHENTICATED", "请先登录玩家账号。")
+
+
+CurrentPlayer = Annotated[Player, Depends(current_player)]
+
+
+def owned_player(player_id: PlayerId, player: CurrentPlayer) -> Player:
+    if player.player_id != player_id:
+        raise ApiError(403, "FORBIDDEN", "只能访问当前登录玩家的数据。")
+    return player
+
+
+OwnedPlayer = Annotated[Player, Depends(owned_player)]
+
+
+def known_weapon(request: Request, weapon_id: int) -> int:
+    if request.app.state.weapon_manager.get_weapon(weapon_id) is None:
+        raise ApiError(404, "WEAPON_NOT_FOUND", "找不到该武器。")
+    return weapon_id
+
+
+KnownWeaponId = Annotated[int, Depends(known_weapon)]
+
+
+@router.post("/auth/login", responses=AUTH_ERRORS)
+def login(
+    request: Request, response: Response, body: LoginRequest
+) -> Success[PlayerData]:
+    player = request.app.state.weapon_manager.authenticate_player(
+        body.player_id, body.password
+    )
+    if player is None:
+        raise ApiError(401, "INVALID_CREDENTIALS", "玩家编号或密码错误。")
+
+    sessions = request.app.state.sessions
+    sessions.pop(request.cookies.get(SESSION_COOKIE), None)
+    session_id = token_urlsafe(32)
+    sessions[session_id] = player.player_id
+    response.set_cookie(
+        SESSION_COOKIE, session_id, path=API_PREFIX, httponly=True, samesite="strict"
+    )
+    return Success(data=PlayerData.model_validate(player))
+
+
+@router.get("/auth/me", responses=AUTH_ERRORS)
+def get_current_player(player: CurrentPlayer) -> Success[PlayerData]:
+    return Success(data=PlayerData.model_validate(player))
+
+
+@router.post("/auth/logout")
+def logout(request: Request, response: Response) -> Success[None]:
+    request.app.state.sessions.pop(request.cookies.get(SESSION_COOKIE), None)
+    response.delete_cookie(
+        SESSION_COOKIE, path=API_PREFIX, httponly=True, samesite="strict"
+    )
+    return Success(data=None)
+
+
+@router.post("/players", status_code=201, responses={409: {"model": ErrorResponse}})
+def create_player(request: Request, body: PlayerCreateRequest) -> Success[PlayerData]:
+    try:
+        player = request.app.state.weapon_manager.register_player(
+            body.nickname, body.password
+        )
+    except OverflowError as error:
+        raise ApiError(409, "PLAYER_ID_EXHAUSTED", str(error)) from error
+    return Success(data=PlayerData.model_validate(player))
+
+
+@router.get("/players/{player_id}", responses=OWNER_ERRORS)
+def get_player(player: OwnedPlayer) -> Success[PlayerData]:
+    return Success(data=PlayerData.model_validate(player))
+
+
+@router.get("/players/{player_id}/inventory", responses=OWNER_ERRORS)
+def get_inventory(player: OwnedPlayer) -> Success[Inventory]:
+    return Success(data=player.inventory)
+
+
+@router.put("/players/{player_id}/inventory/{weapon_id}", responses=INVENTORY_ERRORS)
+def set_inventory(
+    request: Request,
+    player: OwnedPlayer,
+    weapon_id: KnownWeaponId,
+    body: InventoryRequest,
+) -> Success[Inventory]:
+    manager = request.app.state.weapon_manager
+    manager.set_inventory(player.player_id, weapon_id, body.ammo)
+    return Success(data=manager.get_inventory(player.player_id))
+
+
+@router.delete("/players/{player_id}/inventory/{weapon_id}", responses=OWNER_ERRORS)
+def remove_inventory(
+    request: Request, player: OwnedPlayer, weapon_id: int
+) -> Success[Inventory]:
+    manager = request.app.state.weapon_manager
+    manager.remove_inventory(player.player_id, weapon_id)
+    return Success(data=manager.get_inventory(player.player_id))

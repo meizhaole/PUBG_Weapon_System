@@ -9,13 +9,14 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, FastAPI, Request, UploadFile
-from fastapi import Path as PathParam
 
 from audio_features import extract_features
 from predict import PredictionResult, mock_prediction, predict_mp3
-from weapon_manager import WeaponManager
+from weapon_manager import PROJECT_DIR, WeaponManager
 
 from .errors import ApiError, register_error_handlers
+from .players import API_PREFIX, PlayerId
+from .players import router as players_router
 from .schemas import (
     AudioUploadData,
     ChartData,
@@ -38,15 +39,16 @@ MISSING_AUDIO = {404: {"model": ErrorResponse, "description": "上传记录不�
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    app.state.weapon_manager = WeaponManager()
+    manager = WeaponManager(app.state.project_dir)
+    manager.initialize_data()
+    app.state.weapon_manager = manager
+    app.state.sessions = {}
     with TemporaryDirectory(prefix="pubg-audio-") as upload_dir:
         app.state.upload_dir = Path(upload_dir)
         yield
 
 
-app = FastAPI(title="PUBG 音频识别 API", version="2.0", lifespan=lifespan)
-register_error_handlers(app)
-router = APIRouter(prefix="/api/v2", responses={422: {"model": ErrorResponse}})
+router = APIRouter(prefix=API_PREFIX, responses={422: {"model": ErrorResponse}})
 
 
 def locate_audio(request: Request, audio_id: UUID) -> Path:
@@ -57,7 +59,6 @@ def locate_audio(request: Request, audio_id: UUID) -> Path:
 
 
 AudioPath = Annotated[Path, Depends(locate_audio)]
-PlayerId = Annotated[str, PathParam(pattern=r"^2026[0-9]{4}$")]
 
 
 def prediction_response(
@@ -83,8 +84,8 @@ def system_status() -> Success[StatusData]:
                 "audio_charts": "pending",
                 "weapon_catalog": "available",
                 "weapon_management": "pending",
-                "players": "pending",
-                "inventory": "pending",
+                "players": "available",
+                "inventory": "available",
                 "history": "pending",
             },
         )
@@ -196,30 +197,8 @@ def change_weapon(weapon_id: int) -> None:
 
 
 @router.get("/players", status_code=501, responses=NOT_IMPLEMENTED)
-@router.post("/players", status_code=501, responses=NOT_IMPLEMENTED)
 def players() -> None:
-    raise ApiError(501, "NOT_IMPLEMENTED", "玩家管理尚未接入。")
-
-
-@router.get("/players/{player_id}", status_code=501, responses=NOT_IMPLEMENTED)
-def get_player(player_id: PlayerId) -> None:
-    raise ApiError(501, "NOT_IMPLEMENTED", "玩家查询尚未接入。")
-
-
-@router.get(
-    "/players/{player_id}/inventory", status_code=501, responses=NOT_IMPLEMENTED
-)
-def get_inventory(player_id: PlayerId) -> None:
-    raise ApiError(501, "NOT_IMPLEMENTED", "库存管理尚未接入。")
-
-
-@router.put(
-    "/players/{player_id}/inventory/{weapon_id}",
-    status_code=501,
-    responses=NOT_IMPLEMENTED,
-)
-def set_inventory(player_id: PlayerId, weapon_id: int) -> None:
-    raise ApiError(501, "NOT_IMPLEMENTED", "库存管理尚未接入。")
+    raise ApiError(501, "NOT_IMPLEMENTED", "玩家列表尚未接入。")
 
 
 @router.get("/players/{player_id}/history", status_code=501, responses=NOT_IMPLEMENTED)
@@ -227,4 +206,13 @@ def get_history(player_id: PlayerId) -> None:
     raise ApiError(501, "NOT_IMPLEMENTED", "历史记录尚未接入。")
 
 
-app.include_router(router)
+def create_app(project_dir: Path = PROJECT_DIR) -> FastAPI:
+    app = FastAPI(title="PUBG 音频识别 API", version="2.0", lifespan=lifespan)
+    app.state.project_dir = project_dir
+    register_error_handlers(app)
+    app.include_router(router)
+    app.include_router(players_router)
+    return app
+
+
+app = create_app()
