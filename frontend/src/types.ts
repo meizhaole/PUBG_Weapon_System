@@ -92,6 +92,12 @@ export interface InventoryUpdate {
 
 export interface PlayerCreate {
   nickname: string;
+  password: string;
+}
+
+export interface PlayerLogin {
+  player_id: string;
+  password: string;
 }
 
 export interface Player {

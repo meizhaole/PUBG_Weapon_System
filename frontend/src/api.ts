@@ -6,6 +6,11 @@ import type {
   AudioFeatures,
   AudioUpload,
   FeatureRequest,
+  Inventory,
+  InventoryUpdate,
+  Player,
+  PlayerCreate,
+  PlayerLogin,
   PredictionRequest,
   PredictionResponse,
   SystemStatus,
@@ -13,6 +18,15 @@ import type {
 } from './types';
 
 const apiBase = '/api/v2';
+
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(`HTTP ${status} · ${message}`);
+    this.status = status;
+  }
+}
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const method = options.method ?? 'GET';
@@ -33,12 +47,12 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     payload && 'error' in payload
       ? payload.error.message
       : 'API 未返回预期的数据。';
-  throw new Error(`HTTP ${response.status} · ${message}`);
+  throw new ApiError(response.status, message);
 }
 
-function postJson(body: PredictionRequest | FeatureRequest): RequestInit {
+function jsonBody(method: 'POST' | 'PUT', body: object): RequestInit {
   return {
-    method: 'POST',
+    method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   };
@@ -47,14 +61,32 @@ function postJson(body: PredictionRequest | FeatureRequest): RequestInit {
 export const api = {
   status: () => request<SystemStatus>('/status'),
   weapons: () => request<Weapon[]>('/weapons'),
+  currentPlayer: () => request<Player>('/auth/me'),
+  login: (body: PlayerLogin) =>
+    request<Player>('/auth/login', jsonBody('POST', body)),
+  logout: () => request<null>('/auth/logout', { method: 'POST' }),
+  createPlayer: (body: PlayerCreate) =>
+    request<Player>('/players', jsonBody('POST', body)),
+  inventory: (playerId: string) =>
+    request<Inventory>(`/players/${encodeURIComponent(playerId)}/inventory`),
+  saveInventory: (playerId: string, weaponId: number, body: InventoryUpdate) =>
+    request<Inventory>(
+      `/players/${encodeURIComponent(playerId)}/inventory/${weaponId}`,
+      jsonBody('PUT', body),
+    ),
+  removeInventory: (playerId: string, weaponId: number) =>
+    request<Inventory>(
+      `/players/${encodeURIComponent(playerId)}/inventory/${weaponId}`,
+      { method: 'DELETE' },
+    ),
   mockPrediction: () =>
     request<PredictionResponse>('/predictions/mock', { method: 'POST' }),
   prediction: (body: PredictionRequest) =>
-    request<PredictionResponse>('/predictions', postJson(body)),
+    request<PredictionResponse>('/predictions', jsonBody('POST', body)),
   features: (audioId: string, body: FeatureRequest) =>
     request<AudioFeatures>(
       `/audio/${encodeURIComponent(audioId)}/features`,
-      postJson(body),
+      jsonBody('POST', body),
     ),
   charts: (audioId: string) =>
     request<AudioCharts>(`/audio/${encodeURIComponent(audioId)}/charts`),

@@ -13,7 +13,9 @@ import {
   ref,
   shallowRef,
 } from 'vue';
-import { api } from './api';
+import { api, ApiError } from './api';
+import PlayerAccess from './PlayerAccess.vue';
+import PlayerInventory from './PlayerInventory.vue';
 import PredictionSummary from './PredictionSummary.vue';
 import type {
   AudioCharts,
@@ -21,6 +23,8 @@ import type {
   AudioUpload,
   Capability,
   FeatureSet,
+  Inventory,
+  Player,
   PredictionResponse,
   SystemStatus,
   Weapon,
@@ -58,6 +62,8 @@ const upload = reactive(requestState<AudioUpload>());
 const prediction = reactive(requestState<PredictionResponse>());
 const features = reactive(requestState<AudioFeatures>());
 const charts = reactive(requestState<AudioCharts>());
+const player = ref<Player | null>(null);
+const playerNotice = ref('');
 const file = shallowRef<File>();
 const featureSet = ref<FeatureSet>('basic');
 const audioBusy = computed(
@@ -75,6 +81,45 @@ async function run<T>(state: RequestState<T>, action: () => Promise<T>) {
   } finally {
     state.loading = false;
   }
+}
+
+function setPlayer(nextPlayer: Player | null) {
+  player.value = nextPlayer;
+  playerNotice.value = '';
+}
+
+function updateInventory(playerId: string, inventory: Inventory) {
+  if (player.value?.player_id === playerId) {
+    setPlayer({ ...player.value, inventory });
+  }
+}
+
+function expirePlayer(playerId: string) {
+  if (player.value?.player_id === playerId) {
+    player.value = null;
+    playerNotice.value = '登录已失效，请重新登录。';
+  }
+}
+
+async function withPlayerInventory(action: () => Promise<PredictionResponse>) {
+  const result = await action();
+  const currentPlayer = player.value;
+  if (!currentPlayer || !result.weapon) return result;
+
+  try {
+    const inventory = await api.inventory(currentPlayer.player_id);
+    if (player.value === currentPlayer)
+      updateInventory(currentPlayer.player_id, inventory);
+  } catch (cause) {
+    if (player.value === currentPlayer) {
+      if (cause instanceof ApiError && cause.status === 401) {
+        expirePlayer(currentPlayer.player_id);
+      } else {
+        playerNotice.value = '当前玩家库存刷新失败，页面保留上次读取的库存。';
+      }
+    }
+  }
+  return result;
 }
 
 function selectFile(event: Event) {
@@ -98,7 +143,9 @@ function uploadAudio() {
 function predictAudio() {
   const audioId = upload.data?.audio_id;
   if (audioId)
-    void run(prediction, () => api.prediction({ audio_id: audioId }));
+    void run(prediction, () =>
+      withPlayerInventory(() => api.prediction({ audio_id: audioId })),
+    );
 }
 
 function analyzeFeatures() {
@@ -132,6 +179,20 @@ onMounted(() => {
       </p>
     </header>
 
+    <PlayerAccess
+      :model-value="player"
+      :notice="playerNotice"
+      @update:model-value="setPlayer"
+    />
+    <PlayerInventory
+      v-if="player"
+      :key="player.player_id"
+      :player="player"
+      :weapons="catalog.data"
+      @updated="updateInventory"
+      @expired="expirePlayer"
+    />
+
     <div class="workspace-grid">
       <div class="workflow">
         <section class="panel" aria-labelledby="mock-heading">
@@ -143,7 +204,7 @@ onMounted(() => {
             <ElButton
               type="primary"
               :loading="mock.loading"
-              @click="run(mock, api.mockPrediction)"
+              @click="run(mock, () => withPlayerInventory(api.mockPrediction))"
             >
               运行模拟识别
             </ElButton>
@@ -155,7 +216,11 @@ onMounted(() => {
             :closable="false"
             show-icon
           />
-          <PredictionSummary v-if="mock.data" :result="mock.data" />
+          <PredictionSummary
+            v-if="mock.data"
+            :result="mock.data"
+            :inventory="player?.inventory"
+          />
         </section>
 
         <section class="panel" aria-labelledby="audio-heading">
@@ -218,6 +283,7 @@ onMounted(() => {
               <PredictionSummary
                 v-if="prediction.data"
                 :result="prediction.data"
+                :inventory="player?.inventory"
               />
             </div>
             <div class="analysis-row">

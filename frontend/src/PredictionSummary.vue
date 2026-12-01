@@ -1,7 +1,15 @@
 <script setup lang="ts">
-import type { PredictionResponse } from './types';
+import { computed } from 'vue';
+import type { Inventory, PredictionResponse } from './types';
 
-defineProps<{ result: PredictionResponse }>();
+const props = defineProps<{
+  result: PredictionResponse;
+  inventory?: Inventory;
+}>();
+const ownedAmmo = computed(() => {
+  const weaponId = props.result.weapon?.weapon_id;
+  return weaponId === undefined ? undefined : props.inventory?.[weaponId];
+});
 </script>
 
 <template>
@@ -30,6 +38,12 @@ defineProps<{ result: PredictionResponse }>();
         <div v-if="result.weapon">
           <dt>武器 ID</dt>
           <dd>{{ result.weapon.weapon_id }}</dd>
+        </div>
+        <div v-if="inventory && result.weapon">
+          <dt>当前玩家库存</dt>
+          <dd>
+            {{ ownedAmmo === undefined ? '未持有' : `剩余 ${ownedAmmo} 发` }}
+          </dd>
         </div>
         <div v-if="result.prediction.confidence !== null">
           <dt>置信度</dt>
