@@ -14,3 +14,6 @@ __pycache__/
 !/outputs/figures/
 /outputs/figures/*
 !/outputs/figures/.gitkeep
+/frontend/node_modules/
+/frontend/dist/
+/frontend/*.tsbuildinfo
