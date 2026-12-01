@@ -1,0 +1,82 @@
+"""HTTP 请求和响应模型。"""
+
+from typing import Generic, Literal, TypeVar
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict
+
+from audio_features import FeatureSet
+
+Data = TypeVar("Data")
+
+
+class Success(BaseModel, Generic[Data]):
+    data: Data
+
+
+class FieldError(BaseModel):
+    location: list[str | int]
+    message: str
+    type: str
+
+
+class ErrorInfo(BaseModel):
+    code: str
+    message: str
+    details: list[FieldError] | None = None
+
+
+class ErrorResponse(BaseModel):
+    error: ErrorInfo
+
+
+class StatusData(BaseModel):
+    api_version: Literal["2.0"]
+    capabilities: dict[str, Literal["available", "pending"]]
+
+
+class AudioUploadData(BaseModel):
+    audio_id: UUID
+    filename: str
+    size_bytes: int
+
+
+class PredictionRequest(BaseModel):
+    audio_id: UUID
+
+
+class PredictionData(BaseModel):
+    ok: bool
+    label: str | None
+    confidence: float | None
+    model_name: str | None
+    error: str | None
+
+
+class WeaponData(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    weapon_id: int
+    weapon_name: str
+    damage: int | None
+    category: str | None
+    fire_rate: float | None
+
+
+class PredictionResponse(BaseModel):
+    prediction: PredictionData
+    weapon: WeaponData | None
+
+
+class FeatureRequest(BaseModel):
+    feature_set: FeatureSet = "basic"
+
+
+class FeatureData(BaseModel):
+    feature_set: FeatureSet
+    features: dict[str, float]
+
+
+class ChartData(BaseModel):
+    waveform: list[tuple[float, float]]
+    spectrum: list[tuple[float, float]]

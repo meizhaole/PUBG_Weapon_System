@@ -11,3 +11,9 @@ seaborn
 # 界面与 Excel 读取
 streamlit==1.44.1
 openpyxl==3.1.5
+
+# FastAPI 接口
+fastapi>=0.115.12,<1
+pydantic>=2.10,<3
+uvicorn>=0.34.2,<1
+python-multipart>=0.0.22,<1
