@@ -1,6 +1,6 @@
-# PUBG 音频识别联调骨架 V2.0
+# PUBG 武器库存与音频识别联调 V2.0
 
-Vue 页面通过 FastAPI 完成系统状态查询、MP3 上传、武器查库和模拟识别。`app.py` 仍可独立启动 Streamlit。模拟识别固定返回标签 `m4`，并从课程武器表查到 M416，置信度为 `null`。
+Vue 页面通过 FastAPI 提供玩家登录、自己的武器库存管理、MP3 上传和模拟识别。`app.py` 仍可独立启动 Streamlit。模拟识别固定返回标签 `m4`，并从课程武器表查到 M416，置信度为 `null`。
 
 第一次接触这个项目，从 [01 入门指南](doc/01-入门指南.md) 开始。先跑通一次模拟，再按 A、B、C 的分工做自己的第一步。
 
@@ -8,6 +8,7 @@ Vue 页面通过 FastAPI 完成系统状态查询、MP3 上传、武器查库和
 flowchart LR
     Vue[Vue 联调页] -->|HTTP /api/v2| API[FastAPI]
     API --> Catalog[WeaponManager 与 Arms.xlsx]
+    API --> Players[玩家账号与库存 data/state.json]
     API --> Mock[已有模拟预测]
     Streamlit[Streamlit 联调入口] --> Catalog
     Streamlit --> Mock
@@ -44,7 +45,22 @@ python -m uvicorn backend.main:app --app-dir ..
 npm.cmd run dev
 ```
 
-打开前端终端显示的地址，通常是 `http://localhost:5173`。点击“运行模拟识别”即可联调。浏览器由 Vite 代理连接后端，后端的接口文档位于 `http://127.0.0.1:8000/docs`。
+打开前端终端显示的地址，通常是 `http://localhost:5173`。浏览器由 Vite 代理连接后端，后端的接口文档位于 `http://127.0.0.1:8000/docs`。
+
+## 演示账号与库存
+
+首次运行 FastAPI 前，将课程 `Arms.xlsx` 放到 `data/`。使用下面的课堂演示账号登录。预配账号覆盖课程目录的三个武器类别，每类一把。
+
+| 玩家账号 | 演示密码 | 初始库存 |
+| --- | --- | --- |
+| `20260001` | `666666` | M249（轻机枪）50 发、M416（突击步枪）30 发、98K（栓动狙击步枪）5 发 |
+| `20260002` | `666666` | 空库存 |
+
+1. 登录 `20260001`，检查三个类别和总弹药 85 发。运行模拟识别，M416 应显示持有且剩余 30 发。
+2. 退出后登录 `20260002`。先运行模拟识别，检查 M416 显示未持有。再从目录选 M416 加入自己的库存，填写弹药数量。
+3. 重启 FastAPI 后重新登录 `20260002`，查看保存的弹药数，再移除 M416。切回 `20260001` 核对它的库存。
+
+玩家可通过页面创建新账号，创建时由系统分配玩家编号，新账号初始库存为空。运行状态保存在 `data/state.json`，后续启动读取保存的库存。两个固定密码仅用于本地课堂演示。
 
 ## 首次安装
 
@@ -70,13 +86,14 @@ python -m streamlit run app.py
 | --- | --- |
 | [01 入门指南](doc/01-入门指南.md) | 从启动到第一次联调，按角色说明学什么、改哪个文件、怎么验证 |
 | [02 三人协作接口](doc/02-INTERFACE.md) | 三人职责、Python 签名、音频与模型交接、联调验收 |
-| [03 前后端 HTTP 接口](doc/03-API.md) | `/api/v2` 路由、响应和错误、当前可用状态、玩家登录页规划 |
+| [03 前后端 HTTP 接口](doc/03-API.md) | `/api/v2` 路由、响应和错误、玩家登录和库存接口 |
 | [04 统一数据结构](doc/04-DATA_SCHEMA.md) | 武器编号、原始标签、玩家与历史编号、库存与绘图数据结构 |
 
 ### V2.0 接口变更
 
 - A 负责 Vue、FastAPI、信息管理和联调。已有 `plot_audio()` 继续给 Streamlit 返回 Matplotlib 图，ECharts 预留独立的波形和单边幅度频谱数据接口。
-- B 的绘图与特征提取、C 的训练与正式预测仍按原约定交接。玩家登录页待实现。已预留的正式预测、特征、图表数据、武器写入、玩家、库存和历史接口会返回待接入提示。
+- 玩家可创建账号、登录、退出并切换账号，在自己的库存中添加武器、更新弹药数、移除和查看持有列表。零发弹药表示仍持有该武器。
+- B 的绘图与特征提取、C 的训练与正式预测仍按原约定交接。正式预测、特征、图表数据、武器目录写入与历史接口显示待接入提示。
 - 上传文件位于 FastAPI 单进程的临时目录。正常停服会清理该批文件，重启后需重新上传。模拟结果不会写入库存或历史。
 
 ## 课程数据与交接产物
@@ -85,15 +102,15 @@ python -m streamlit run app.py
 
 课程演示可以先把少量老师提供的测试 MP3 集中到本地文件夹，在现有页面点“选择 MP3 文件”上传。[音频演示方案](doc/02-INTERFACE.md#课程演示的音频选择)
 
-C 将 `best_model.joblib` 与 `feature_columns.json` 一同放入 `models/`，评估插图放入 `outputs/figures/`。后续由 A 按数据规范接入 `data/state.json`。
+C 将 `best_model.joblib` 与 `feature_columns.json` 一同放入 `models/`，评估插图放入 `outputs/figures/`。`data/state.json` 保存本地玩家、库存和密码摘要。
 
 ## 联调验证
 
 ```powershell
 python -m pip install httpx ruff
 python -m unittest discover -s tests -p '*_checks.py' -v
-python -m ruff check backend tests/api_checks.py
-python -m ruff format --check backend tests/api_checks.py
+python -m ruff check backend weapon_manager.py tests/api_checks.py
+python -m ruff format --check backend weapon_manager.py tests/api_checks.py
 npm.cmd --prefix frontend run lint
 npm.cmd --prefix frontend run format:check
 npm.cmd --prefix frontend run build
@@ -101,10 +118,10 @@ npm.cmd --prefix frontend run build
 
 | 检查 | 本阶段结果 |
 | --- | --- |
-| Python 接口回归 | 8 项通过，覆盖原有 Python 约定、V2 模拟结果、上传校验和上传引用。 |
-| FastAPI | OpenAPI 列出 17 项 HTTP 操作。验证了 20 MiB 边界、正常停服清理和旧上传编号失效。 |
+| Python 接口回归 | 12 项通过，覆盖登录与账号隔离、库存持久化、保存失败回滚、旧存档读取、模拟及上传。 |
+| FastAPI | OpenAPI 列出 21 项 HTTP 操作。库存访问受当前会话约束，未登录返回 `401`，跨账号访问返回 `403`。 |
 | 前端检查 | ESLint、Prettier、TypeScript 和 Vite 构建均通过。 |
-| Vue 浏览器联调 | Playwright 验证 Vite 代理、六条武器记录、`m4` → M416、MP3 上传、调试事件和三条 `501` 待接入提示。 |
-| Streamlit 浏览器联调 | 独立启动后，模拟识别显示 `m4` 和 M416。 |
+| Vue 浏览器联调 | Playwright 验证演示账号登录、新建玩家、切换隔离、库存添加/修改/移除、FastAPI 重启后恢复和模拟识别查库存。 |
+| Streamlit 独立联调 | 模拟识别仍显示 `m4` 和 M416。 |
 
 上传联调用一段静音 MP3 验证传输。正式识别、声学特征和频谱数值留待 B、C 交付后验收。

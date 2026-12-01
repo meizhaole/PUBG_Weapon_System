@@ -13,7 +13,8 @@
 ~~~mermaid
 flowchart LR
     Vue["Vue 联调页面"] --> API["FastAPI 接口层"]
-    API --> A["WeaponManager · Excel 查库"]
+    API --> A["WeaponManager · 武器目录和玩家库存"]
+    A --> State["data/state.json · 玩家与库存"]
     API --> Mock["mock_prediction() · 固定模拟结果"]
     Streamlit["独立 Streamlit 工具"] --> A
     Streamlit --> Mock
@@ -24,7 +25,7 @@ flowchart LR
     C -. 单条特征 .-> Extract
 ~~~
 
-虚线表示待接入的正式处理。本阶段先验证网页上传、模拟识别、Excel 查库和状态查询。启动步骤见 [README.md](../README.md)。
+虚线表示待接入的正式处理。Vue 可验证玩家登录、库存增改删、网页上传、模拟识别和 Excel 查库。启动步骤见 [README.md](../README.md)。
 
 ## 2. 音频路径交接
 
@@ -115,13 +116,18 @@ def mock_prediction() -> PredictionResult:
 | --- | --- |
 | `get_weapon(weapon_id: int) -> Weapon \| None` | 已接入，按 Excel 编号查库。 |
 | `get_weapon_by_label(label: str) -> Weapon \| None` | 已接入，按原始标签映射到 Excel 编号查库。 |
-| `load_data() -> None`、`save_data() -> None` | 持久化待接入。 |
-| `add_player(nickname: str) -> Player`、`get_player(player_id: str) -> Player \| None` | 玩家创建和查询待接入。 |
-| `set_inventory(player_id: str, weapon_id: int, ammo: int) -> None` | 库存更新待接入。 |
+| `initialize_data() -> None`、`load_data() -> None`、`save_data() -> None` | 已接入，首次初始化演示数据，读写已有玩家库存。 |
+| `add_player(nickname: str) -> Player`、`get_player(player_id: str) -> Player \| None` | 已接入，创建时分配玩家编号。 |
+| `register_player(nickname: str, password: str) -> Player`、`authenticate_player(player_id: str, password: str) -> Player \| None` | 已接入，供 HTTP 注册和登录使用。 |
+| `get_inventory(player_id: str) -> dict[int, int]` | 已接入，返回当前库存。 |
+| `set_inventory(player_id: str, weapon_id: int, ammo: int) -> None` | 已接入，添加持有项或设置弹药数。 |
+| `remove_inventory(player_id: str, weapon_id: int) -> None` | 已接入，移除持有项。 |
 | `add_history(player_id: str, audio_file: str, dataset_label: str) -> HistoryRecord` | 历史写入待接入，由 A 分配编号、记录时间并查询武器编号。 |
 | `get_history(player_id: str) -> list[HistoryRecord]` | 历史查询待接入。 |
 
-玩家登录页由 A 开发，当前待实现。课堂演示使用玩家编号和演示密码，后端校验通过后进入当前玩家页面。新玩家另走创建流程，系统按原规则分配编号。库存和历史归属当前玩家，正式预测成功时才写入该玩家的历史。详见 [玩家登录](03-API.md#玩家登录)。
+课堂演示使用玩家编号和演示密码，后端校验通过后可读写该玩家的库存。新玩家通过创建流程获得编号。正式预测和历史待接入，接入后由 A 将成功结果记入当前玩家的历史。[玩家登录](03-API.md#玩家登录)
+
+老师的作业第 2 页要求玩家可以创建、选择和切换，从武器库增删持有项，记录剩余弹药并在重启后恢复。第 4 页要求识别结果与当前玩家的库存匹配。课堂验收可使用预配与空库存账号，分别验证持有与未持有。[演示账号与库存](03-API.md#演示账号与库存)
 
 ## 6. 协作与验收
 
@@ -132,11 +138,12 @@ A、B、C 先核对标签映射，随后按分工交付。需要调整签名、�
 | 本阶段骨架 | Vue 和 Streamlit 模拟识别显示 `m4`、M416 和模拟标识。Vue 可上传文件和读状态，待接入的正式接口返回明确提示。 |
 | B 特征交接 | 同一个 MP3 的批量和单条特征列一致，数值落在 B、C 约定的误差内，Streamlit 可显示两张 Matplotlib 图。 |
 | C 模型交接 | 同一个 MP3 的单条接口和训练流水线推理标签一致，特征集合、列名和顺序与元数据相符。 |
-| A 业务接入 | 有效玩家编号可进入，未知编号有提示。切换玩家后库存与历史随玩家变化。验证有库存、无库存、库外标签和 `nogun`。同一文件两次成功识别使用独立历史编号。 |
-| 异常与恢复 | 损坏 MP3、缺模型或识别失败有明确提示。模拟与失败操作均不写入识别历史。持久化接入后验证切换玩家和进程重启。 |
+| A 玩家与库存 | 正确的编号和密码可登录。新增玩家编号唯一，切换玩家后只展示其库存。验证添加、更新、移除、零弹药和进程重启。 |
+| A 识别与历史 | 模拟识别可查看当前玩家的持有情况。正式识别接入后验证库外标签和 `nogun`，同一文件两次成功识别使用独立历史编号。 |
+| 异常与恢复 | 无效账号、损坏 MP3、缺模型或识别失败有明确提示。模拟与失败操作均不写入识别历史。 |
 
 ## 7. V2.0 变更
 
 - 新增 Vue 联调页面和 FastAPI HTTP 接口，Streamlit 仍可独立启动。
 - HTTP 契约、数据结构与协作函数分别维护。本版本新增上传编号 `audio_id`，原有编号、标签、数据路径和 B、C 函数签名沿用 V0.6 约定。
-- 系统状态、上传、模拟预测与读武器目录可用。正式预测、音频特征和 ECharts 序列、写武器目录、玩家登录与管理、库存及历史待接入。
+- 系统状态、上传、模拟预测、读武器目录、玩家登录与库存可用。正式预测、音频特征和 ECharts 序列、写武器目录和历史待接入。

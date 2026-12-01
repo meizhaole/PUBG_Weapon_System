@@ -6,6 +6,8 @@ Vue 通过同源路径 `/api/v2` 请求 FastAPI。开发时由 Vite 将该路径
 
 上传使用 `multipart/form-data`。有请求体的其他接口使用 `application/json`。下文路径均相对于 `/api/v2`。
 
+玩家详情和库存接口需要登录。浏览器使用同源请求，由浏览器携带会话 Cookie。其余已接入的上传、模拟识别和武器目录接口也可在访客模式下使用。
+
 成功响应以 `data` 包装结果。路由表中的类型指 `data` 内部的值。失败响应以 `error` 包装错误，`code` 用于程序判断，`message` 用于页面提示。参数校验错误另有 `details` 数组，每项含 `location`（字符串或整数数组）、`message` 和 `type`。
 
 ~~~json
@@ -32,14 +34,18 @@ Vue 通过同源路径 `/api/v2` 请求 FastAPI。开发时由 Vite 将该路径
 | `POST /weapons` | 计划传完整 `Weapon` | `201`，`Weapon` | 预留，当前 `501` |
 | `PATCH /weapons/{weapon_id}` | 计划传要更新的 `weapon_name`、`damage`、`category`、`fire_rate` | `200`，`Weapon` | 预留，当前 `501` |
 | `DELETE /weapons/{weapon_id}` | 整数路径参数 `weapon_id` | `200`，`data` 为 `null` | 预留，当前 `501` |
+| `POST /auth/login` | JSON `{player_id, password}`，密码长度为 1 至 128 个字符 | `200`，`Player`，设置会话 Cookie | 已接入 |
+| `GET /auth/me` | 当前会话 | `200`，`Player` | 已接入 |
+| `POST /auth/logout` | 当前会话 | `200`，`data` 为 `null`，清除会话 Cookie | 已接入 |
 | `GET /players` | 无 | `200`，`Player[]` | 预留，当前 `501` |
-| `POST /players` | 计划传 JSON `{nickname}` | `201`，`Player`，编号由系统分配 | 预留，当前 `501` |
-| `GET /players/{player_id}` | 字符串路径参数 `player_id` | `200`，`Player` | 预留，当前 `501` |
-| `GET /players/{player_id}/inventory` | 字符串路径参数 `player_id` | `200`，`Inventory` | 预留，当前 `501` |
-| `PUT /players/{player_id}/inventory/{weapon_id}` | 计划传 JSON `{ammo}`，整数且大于等于 0 | `200`，更新后的 `Inventory` | 预留，当前 `501` |
+| `POST /players` | JSON `{nickname, password}`，昵称去掉首尾空白后为 1 至 64 个字符，密码长度为 1 至 128 个字符 | `201`，`Player`，编号由系统分配 | 已接入，创建后可用新编号登录 |
+| `GET /players/{player_id}` | 当前玩家编号 | `200`，`Player` | 已接入 |
+| `GET /players/{player_id}/inventory` | 当前玩家编号 | `200`，`Inventory` | 已接入 |
+| `PUT /players/{player_id}/inventory/{weapon_id}` | JSON `{ammo}`，`0` 至 `9007199254740991` 的整数 | `200`，更新后的完整 `Inventory` | 已接入，添加武器或设置弹药数 |
+| `DELETE /players/{player_id}/inventory/{weapon_id}` | 当前玩家编号和待移除武器编号 | `200`，更新后的完整 `Inventory` | 已接入 |
 | `GET /players/{player_id}/history` | 字符串路径参数 `player_id` | `200`，`HistoryRecord[]` | 预留，当前 `501` |
 
-表中待接入和预留项的成功结果为计划契约。预留管理路由目前会校验路径参数格式，`player_id` 由 `2026` 和紧随其后的四个 ASCII 数字组成。请求体的业务校验随功能接入。
+表中待接入和预留项的成功结果为计划契约。`player_id` 由 `2026` 和紧随其后的四个 ASCII 数字组成。
 
 ### 系统状态
 
@@ -47,31 +53,29 @@ Vue 通过同源路径 `/api/v2` 请求 FastAPI。开发时由 Vite 将该路径
 
 | 状态 | 字段 |
 | --- | --- |
-| `available` | `upload`、`mock_prediction`、`weapon_catalog` |
-| `pending` | `prediction`、`audio_features`、`audio_charts`、`weapon_management`、`players`、`inventory`、`history` |
+| `available` | `upload`、`mock_prediction`、`weapon_catalog`、`players`、`inventory` |
+| `pending` | `prediction`、`audio_features`、`audio_charts`、`weapon_management`、`history` |
 
 ### 玩家登录
 
-登录页待 A 实现。现有玩家接口仍返回 `501`，前端收到待接入响应时应留在登录页并提示。课堂单机演示可以先做按编号进入的流程。
+1. 新玩家用 `POST /players` 提交昵称和密码。后端分配玩家编号，并返回初始库存为空的 `Player`。创建完成后，使用新编号和创建时设置的密码登录。
+2. `POST /auth/login` 核对编号和密码，成功后返回 `Player`，并设置会话 Cookie `pubg_session`，属性为 `HttpOnly`、`SameSite=Strict`、`Path=/api/v2`。前端用 `GET /auth/me` 恢复当前玩家，随后使用该玩家的编号读写库存。
+3. 切换玩家时退出当前账号，再登录另一账号。`POST /auth/logout` 清除会话。FastAPI 重启后需要重新登录，已保存的账号和库存仍从状态文件恢复。
 
-1. 玩家输入已分配的字符串编号，例如 `20260001`，再输入演示密码。登录接入后由后端核对玩家编号和密码，校验失败时停留在登录页。现有的 `GET /players/{player_id}` 是玩家查询接口，编号格式有误返回 `422`。接入玩家查询后，编号格式正确但查不到时返回 `404`。
-2. 校验成功后，前端使用返回的 `Player` 作为当前玩家，进入主界面并显示昵称。未建档的玩家可单独填写昵称，通过 `POST /players` 创建玩家，由系统分配编号。退出或切换时清除当前玩家及其库存和历史视图。
-3. 主界面用当前玩家的编号请求库存和历史。后端按查验通过的编号查询对应记录。正式预测成功写入历史的条件见下节。
-
-认证接口随登录页接入，老师对正式认证的要求以作业原文为准。[玩家字段](04-DATA_SCHEMA.md#player)
-
-接入后用两个不同玩家验收。正确编号和密码能进入并显示正确昵称，未知编号或错误密码留在登录页，退出后可重新进入。切换后，库存和历史显示对应玩家的数据。
+后端对玩家详情和库存读写均核对会话所属的玩家编号。[玩家字段](04-DATA_SCHEMA.md#player)
 
 ### 演示账号与库存
 
-以下是 A 接入登录和库存后要准备的两条演示数据，使用空白的演示数据环境，按顺序创建玩家获得编号。
+首次初始化课堂演示数据前，将完整的课程表放到 `data/Arms.xlsx`。FastAPI 在没有本地状态文件时准备以下两个账号。库存账号从课程目录的每个武器类别选一把，供添加、移除和切换验收。
 
 | 账号 | 演示密码 | 初始库存 | 查看 M416 时 |
 | --- | --- | --- | --- |
-| `20260001` | `666666` | `{"2": 30}` | 已持有，剩余 30 发 |
+| `20260001` | `666666` | M249（轻机枪）50 发、M416（突击步枪）30 发、98K（栓动狙击步枪）5 发 | 已持有，剩余 30 发 |
 | `20260002` | `666666` | `{}` | 未持有 |
 
-玩家页面先提供库存查询，音频识别只查询当前玩家的库存。需要给空库存玩家配发武器时，由维护人员设置库存。接入后可调用已预留的 `PUT /players/20260002/inventory/2`，传 `{"ammo": 30}`，将该玩家的 M416 弹药数设为 30。这个接口当前返回 `501`。玩家自行获取库存的流程以老师的作业要求为准。
+登录 `20260002` 后，可以从武器目录添加 M416。请求 `PUT /players/20260002/inventory/2` 并传入 `{"ammo": 30}`，初始为空时响应为 `{"data": {"2": 30}}`。再次提交会把它的弹药数设置为传入值。传入 `0` 表示仍持有该武器，弹药为零。用 `DELETE /players/20260002/inventory/2` 移除持有记录。目录缺失的旧库存项也可按编号移除，重复移除时返回当前库存。切换到 `20260001` 后，可以独立查看该玩家的库存。库存变更会保存到 `data/state.json`。
+
+启动时课程表缺少预配条目，后端只在内存准备能从目录查到的预配项。建议补齐课程表后再创建玩家或改动库存。已有状态文件以保存的数据为准。
 
 ### 音频上传
 
@@ -109,14 +113,16 @@ Vue 通过同源路径 `/api/v2` 请求 FastAPI。开发时由 Vite 将该路径
       "weapon_id": 2,
       "weapon_name": "M416",
       "damage": 40,
-      "category": null,
+      "category": "突击步枪",
       "fire_rate": null
     }
   }
 }
 ~~~
 
-正式接口当前接收 `{audio_id}`，按上传编号查找文件并调用 `predict_mp3()`。正式预测和历史写入均待接入。A 在实现历史写入前需确认正式预测如何关联当前玩家。接入后，正式预测成功且后端查验 `player_id` 有效时，才将该玩家编号、上传原始文件名和模型返回原始标签写入历史。模拟结果与预测失败均不写入历史。[历史字段](04-DATA_SCHEMA.md#historyrecord)
+前端在登录后用返回的 `weapon_id` 匹配当前玩家库存，显示持有情况和剩余弹药。模拟识别只查询库存。
+
+正式接口当前接收 `{audio_id}`，按上传编号查找文件并调用 `predict_mp3()`。正式预测和历史写入均待接入。接入后，正式预测成功且后端核对当前玩家后，才将该玩家编号、上传原始文件名和模型返回的原始标签写入历史。[历史字段](04-DATA_SCHEMA.md#historyrecord)
 
 ### 音频特征与 ECharts 序列
 
@@ -129,8 +135,12 @@ Vue 通过同源路径 `/api/v2` 请求 FastAPI。开发时由 Vite 将该路径
 | HTTP 状态 | `error.code` | 场景 |
 | --- | --- | --- |
 | `400`、`404`、`405` 等 | `HTTP_ERROR` | 框架报告的 HTTP 错误，例如 Multipart 边界无效、路径未注册或请求方法不匹配。 |
+| `401` | `INVALID_CREDENTIALS` | 编号或登录密码错误。 |
+| `401` | `UNAUTHENTICATED` | 当前会话缺失或已经失效。 |
+| `403` | `FORBIDDEN` | 试图访问其他玩家的详情或库存。 |
 | `404` | `AUDIO_NOT_FOUND` | `audio_id` 格式有效但无对应上传，或临时上传已失效。 |
-| `404` | `WEAPON_NOT_FOUND` | 指定武器编号在目录中不存在。 |
+| `404` | `WEAPON_NOT_FOUND` | 查询武器详情或添加、更新库存时，指定武器编号在目录中不存在。 |
+| `409` | `PLAYER_ID_EXHAUSTED` | 可分配的玩家编号已经用完。 |
 | `413` | `AUDIO_TOO_LARGE` | 文件超过 20 MiB。 |
 | `415` | `UNSUPPORTED_AUDIO_FORMAT` | 文件扩展名不符合上传约定。 |
 | `422` | `VALIDATION_ERROR` | JSON、Multipart 字段或路径参数缺失或类型、格式不符。 |
