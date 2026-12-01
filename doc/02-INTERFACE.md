@@ -121,7 +121,7 @@ def mock_prediction() -> PredictionResult:
 | `add_history(player_id: str, audio_file: str, dataset_label: str) -> HistoryRecord` | 历史写入待接入，由 A 分配编号、记录时间并查询武器编号。 |
 | `get_history(player_id: str) -> list[HistoryRecord]` | 历史查询待接入。 |
 
-玩家登录页由 A 开发，当前待实现。建议先做课堂单机流程。学生输入已有的 `player_id`，由 FastAPI 查到玩家后进入当前玩家页面。新玩家另走创建流程，系统按原规则分配编号。库存和历史归属当前玩家，正式预测成功时才写入该玩家的历史。若老师还要求账号密码，先确认验收项再约定认证接口。详见 [玩家登录](03-API.md#玩家登录)。
+玩家登录页由 A 开发，当前待实现。课堂演示使用玩家编号和演示密码，后端校验通过后进入当前玩家页面。新玩家另走创建流程，系统按原规则分配编号。库存和历史归属当前玩家，正式预测成功时才写入该玩家的历史。详见 [玩家登录](03-API.md#玩家登录)。
 
 ## 6. 协作与验收
 
