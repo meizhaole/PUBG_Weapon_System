@@ -18,6 +18,8 @@ flowchart LR
 
 ## 项目目录
 
+需要查某个文件具体负责什么时，看 [05 项目文件说明](doc/05-项目文件说明.md)。
+
 | 路径 | 内容 |
 | --- | --- |
 | `frontend/` | Vue 3、TypeScript、Vite、Element Plus，以及 ECharts 波形和频谱组件 |
@@ -88,6 +90,7 @@ python -m streamlit run app.py
 | [02 三人协作接口](doc/02-INTERFACE.md) | 三人职责、Python 签名、音频与模型交接、联调验收 |
 | [03 前后端 HTTP 接口](doc/03-API.md) | `/api/v2` 路由、响应和错误、玩家登录和库存接口 |
 | [04 统一数据结构](doc/04-DATA_SCHEMA.md) | 武器编号、原始标签、玩家与历史编号、库存与绘图数据结构 |
+| [05 项目文件说明](doc/05-项目文件说明.md) | 按目录查每个文件放什么、负责什么、由谁生成 |
 
 ### V2.0 接口变更
 
