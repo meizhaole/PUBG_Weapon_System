@@ -1,0 +1,77 @@
+[
+  {
+    "count": 37,
+    "true": "m4",
+    "predicted": "ak"
+  },
+  {
+    "count": 33,
+    "true": "ak",
+    "predicted": "m4"
+  },
+  {
+    "count": 6,
+    "true": "ak",
+    "predicted": "m24"
+  },
+  {
+    "count": 5,
+    "true": "aug",
+    "predicted": "qbz"
+  },
+  {
+    "count": 4,
+    "true": "ump",
+    "predicted": "p92"
+  },
+  {
+    "count": 4,
+    "true": "m4",
+    "predicted": "m16"
+  },
+  {
+    "count": 4,
+    "true": "dbs",
+    "predicted": "deagle"
+  },
+  {
+    "count": 4,
+    "true": "ak",
+    "predicted": "aug"
+  },
+  {
+    "count": 3,
+    "true": "scar",
+    "predicted": "qbz"
+  },
+  {
+    "count": 3,
+    "true": "p18c",
+    "predicted": "vec"
+  },
+  {
+    "count": 3,
+    "true": "m16",
+    "predicted": "qbz"
+  },
+  {
+    "count": 3,
+    "true": "ak",
+    "predicted": "scar"
+  },
+  {
+    "count": 2,
+    "true": "win",
+    "predicted": "awm"
+  },
+  {
+    "count": 2,
+    "true": "verl",
+    "predicted": "qbz"
+  },
+  {
+    "count": 2,
+    "true": "vec",
+    "predicted": "m4"
+  }
+]
