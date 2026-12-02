@@ -2,15 +2,19 @@
 
 import json
 import unittest
+from io import BytesIO
 from pathlib import Path
 from shutil import copyfile
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from uuid import uuid4
 
+import numpy as np
+import soundfile as sf
 from fastapi.testclient import TestClient
 from openpyxl import Workbook
 
+from audio_features import BASIC_FEATURE_COLUMNS
 from backend.main import create_app
 from weapon_manager import WeaponManager
 
@@ -87,8 +91,8 @@ class ApiTests(unittest.TestCase):
         )
         self.assert_api_error(
             self.client.post(f"audio/{audio_id}/features", json={}),
-            501,
-            "NOT_IMPLEMENTED",
+            422,
+            "INVALID_AUDIO",
         )
         self.assert_api_error(
             self.client.get(f"audio/{audio_id}/charts"), 501, "NOT_IMPLEMENTED"
@@ -99,6 +103,22 @@ class ApiTests(unittest.TestCase):
         ):
             with self.subTest(route=route):
                 self.assert_api_error(self.client.get(route), 501, "NOT_IMPLEMENTED")
+
+    def test_valid_mp3_returns_basic_features(self):
+        with BytesIO() as payload:
+            sf.write(payload, np.zeros(4410, dtype=np.float32), 44100, format="MP3")
+            upload = self.client.post(
+                "audio", files={"file": ("silence.mp3", payload.getvalue())}
+            )
+        self.assertEqual(upload.status_code, 201, upload.text)
+        audio_id = upload.json()["data"]["audio_id"]
+
+        response = self.client.post(f"audio/{audio_id}/features")
+        self.assertEqual(response.status_code, 200, response.text)
+        data = response.json()["data"]
+        self.assertEqual(data["feature_set"], "basic")
+        self.assertEqual(tuple(data["features"]), BASIC_FEATURE_COLUMNS)
+        self.assertTrue(np.isfinite(list(data["features"].values())).all())
 
     def test_invalid_uploads_and_references(self):
         self.assert_api_error(
