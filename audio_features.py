@@ -50,15 +50,36 @@ def _audio_chart_axes(
     return time_axis, samples, frequencies, magnitude
 
 
+def _chart_points(
+    axis: np.ndarray, values: np.ndarray, max_points: int | None
+) -> list[tuple[float, float]]:
+    if max_points is not None and len(values) > max_points:
+        bucket_count = (max_points - 2) // 2
+        last = len(values) - 1
+        interior_count = last - 1
+        bucket_size = (interior_count + bucket_count - 1) // bucket_count
+        indices = [0]
+        for start in range(1, last, bucket_size):
+            bucket = values[start : min(start + bucket_size, last)]
+            low = start + int(bucket.argmin())
+            high = start + int(bucket.argmax())
+            indices.extend(sorted({low, high}))
+        indices.append(last)
+        axis, values = axis[indices], values[indices]
+    return list(zip(axis.tolist(), values.tolist()))
+
+
 def get_audio_chart_points(
-    audio_path: str,
+    audio_path: str, *, max_points: int | None = None
 ) -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:
-    """依次返回波形（秒、振幅）和单边频谱（赫兹、幅值）的坐标点。"""
+    """返回波形和单边频谱坐标，指定点数上限时保留首尾和各区间的极值。"""
+    if max_points is not None and max_points < 4:
+        raise ValueError("图表点数上限至少为 4。")
     time_axis, samples, frequencies, magnitude = _audio_chart_axes(audio_path)
     if not np.isfinite(samples).all() or not np.isfinite(magnitude).all():
         raise ValueError("音频图表坐标中出现了非有限数值。")
-    waveform = list(zip(time_axis.tolist(), samples.tolist()))
-    spectrum = list(zip(frequencies.tolist(), magnitude.tolist()))
+    waveform = _chart_points(time_axis, samples, max_points)
+    spectrum = _chart_points(frequencies, magnitude, max_points)
     return waveform, spectrum
 
 
