@@ -155,4 +155,4 @@ B 提取特征、C 训练与预测时保留全 38 类，包括 `nogun`。C 通�
 | `waveform` | `list[tuple[float, float]]` | `[number, number][]` | 二元点由秒和时域幅度组成，按时间升序排列。 |
 | `spectrum` | `list[tuple[float, float]]` | `[number, number][]` | 二元点由赫兹和单边频谱幅值组成，按频率升序排列。 |
 
-JSON 以二元素数组表示每个点。坐标均为有限数字，可直接交给 ECharts 折线序列。特征与图表字段均为预留的成功数据，接入状态见 [03-API.md](03-API.md)。
+JSON 以二元素数组表示每个点。坐标均为有限数字，可直接交给 ECharts 折线序列。返回点数与取样方式见 [03-API.md](03-API.md#音频特征与-echarts-序列)。

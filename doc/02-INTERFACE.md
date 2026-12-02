@@ -47,7 +47,7 @@ flowchart LR
 
 ## 3. B 的 Python 接口
 
-以下签名沿用 `audio_features.py`。目前两个函数均明确抛出 `NotImplementedError`。
+以下是 `audio_features.py` 的 Python 接口。
 
 ### 绘图
 
@@ -61,7 +61,7 @@ def plot_audio(audio_path: str) -> tuple[Figure, Figure]:
 - 返回顺序固定为时域波形图、单边幅度频谱图，横轴分别使用秒和赫兹。
 - B 返回 Matplotlib `Figure`，绘图函数内不弹窗。Streamlit 继续通过 `st.pyplot` 展示并关闭两个图对象。
 - 路径无法读取时抛出 `OSError`，音频为空、损坏或无法解码时抛出 `ValueError`。
-- ECharts 所需的可序列化数据由 A 与 B 确认后接入单独的图表接口，`plot_audio()` 的输入、返回值及 Streamlit 调用保持原约定。预留的响应结构见 [03-API.md](03-API.md)。
+- FastAPI 调用 `get_audio_chart_points()` 为 ECharts 返回坐标，和 `plot_audio()` 共用波形及频谱计算。坐标与响应结构见 [03-API.md](03-API.md)。
 
 ### 特征提取
 
@@ -146,4 +146,4 @@ A、B、C 先核对标签映射，随后按分工交付。需要调整签名、�
 
 - 新增 Vue 联调页面和 FastAPI HTTP 接口，Streamlit 仍可独立启动。
 - HTTP 契约、数据结构与协作函数分别维护。本版本新增上传编号 `audio_id`，原有编号、标签、数据路径和 B、C 函数签名沿用 V0.6 约定。
-- 系统状态、上传、模拟预测、读武器目录、玩家登录与库存可用。正式预测、音频特征和 ECharts 序列、写武器目录和历史待接入。
+- 系统状态、上传、模拟预测、ECharts 序列、读武器目录、玩家登录与库存可用。正式预测、音频特征、写武器目录和历史待接入。
