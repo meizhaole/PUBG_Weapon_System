@@ -10,7 +10,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, FastAPI, Request, UploadFile
 
-from audio_features import extract_features
+from audio_features import extract_features, get_audio_chart_points
 from predict import PredictionResult, mock_prediction, predict_mp3
 from weapon_manager import PROJECT_DIR, WeaponManager
 
@@ -32,6 +32,7 @@ from .schemas import (
 )
 
 MAX_AUDIO_BYTES = 20 * 1024 * 1024
+MAX_AUDIO_CHART_POINTS = 4096
 FORMAL_PREDICTION_PENDING = "C 的正式预测尚未接入。"
 NOT_IMPLEMENTED = {501: {"model": ErrorResponse, "description": "功能待接入"}}
 MISSING_AUDIO = {404: {"model": ErrorResponse, "description": "上传记录不存在"}}
@@ -81,7 +82,7 @@ def system_status() -> Success[StatusData]:
                 "mock_prediction": "available",
                 "prediction": "pending",
                 "audio_features": "pending",
-                "audio_charts": "pending",
+                "audio_charts": "available",
                 "weapon_catalog": "available",
                 "weapon_management": "pending",
                 "players": "available",
@@ -162,9 +163,19 @@ def analyze_audio(
     return Success(data=FeatureData(feature_set=body.feature_set, features=features))
 
 
-@router.get("/audio/{audio_id}/charts", responses={**MISSING_AUDIO, **NOT_IMPLEMENTED})
-def audio_charts(_path: AudioPath) -> Success[ChartData]:
-    raise ApiError(501, "NOT_IMPLEMENTED", "ECharts 波形和频谱数据接口尚未接入。")
+@router.get("/audio/{audio_id}/charts", responses=MISSING_AUDIO)
+def audio_charts(path: AudioPath) -> Success[ChartData]:
+    try:
+        waveform, spectrum = get_audio_chart_points(
+            str(path), max_points=MAX_AUDIO_CHART_POINTS
+        )
+    except OSError as error:
+        raise ApiError(422, "AUDIO_READ_FAILED", "无法读取上传的音频。") from error
+    except ValueError as error:
+        raise ApiError(
+            422, "INVALID_AUDIO", str(error) or "无法生成音频图表。"
+        ) from error
+    return Success(data=ChartData(waveform=waveform, spectrum=spectrum))
 
 
 @router.get("/weapons")

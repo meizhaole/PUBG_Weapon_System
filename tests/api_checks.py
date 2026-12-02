@@ -50,6 +50,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(status["capabilities"]["players"], "available")
         self.assertEqual(status["capabilities"]["inventory"], "available")
         self.assertEqual(status["capabilities"]["prediction"], "pending")
+        self.assertEqual(status["capabilities"]["audio_charts"], "available")
 
         catalog = self.client.get("weapons").json()["data"]
         self.assertEqual(len(catalog), 6)
@@ -95,7 +96,7 @@ class ApiTests(unittest.TestCase):
             "INVALID_AUDIO",
         )
         self.assert_api_error(
-            self.client.get(f"audio/{audio_id}/charts"), 501, "NOT_IMPLEMENTED"
+            self.client.get(f"audio/{audio_id}/charts"), 422, "INVALID_AUDIO"
         )
         for route in (
             "players",
@@ -120,6 +121,46 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(tuple(data["features"]), BASIC_FEATURE_COLUMNS)
         self.assertTrue(np.isfinite(list(data["features"].values())).all())
 
+    def test_valid_mp3_returns_bounded_chart_points(self):
+        sample_rate = 44100
+        tone_hz = 1000
+        time_axis = np.arange(sample_rate) / sample_rate
+        samples = 0.5 * np.sin(2 * np.pi * tone_hz * time_axis)
+        with BytesIO() as payload:
+            sf.write(payload, samples, sample_rate, format="MP3")
+            upload = self.client.post(
+                "audio", files={"file": ("tone.mp3", payload.getvalue())}
+            )
+            payload.seek(0)
+            decoded, _ = sf.read(payload, dtype="float32")
+        self.assertEqual(upload.status_code, 201, upload.text)
+        audio_id = upload.json()["data"]["audio_id"]
+
+        response = self.client.get(f"audio/{audio_id}/charts")
+        self.assertEqual(response.status_code, 200, response.text)
+        data = response.json()["data"]
+        for name in ("waveform", "spectrum"):
+            with self.subTest(chart=name):
+                points = np.asarray(data[name])
+                self.assertGreaterEqual(len(points), 2)
+                self.assertLessEqual(len(points), 4096)
+                self.assertEqual(points.shape, (len(points), 2))
+                self.assertTrue(np.isfinite(points).all())
+                self.assertTrue((np.diff(points[:, 0]) > 0).all())
+
+        waveform = data["waveform"]
+        np.testing.assert_allclose(waveform[0], [0, decoded[0]])
+        np.testing.assert_allclose(
+            waveform[-1], [(len(decoded) - 1) / sample_rate, decoded[-1]]
+        )
+        amplitudes = np.asarray(waveform)[:, 1]
+        np.testing.assert_allclose(
+            [amplitudes.min(), amplitudes.max()], [decoded.min(), decoded.max()]
+        )
+        peak_hz, peak_magnitude = max(data["spectrum"], key=lambda point: point[1])
+        self.assertAlmostEqual(peak_hz, tone_hz, delta=1)
+        np.testing.assert_allclose(peak_magnitude, np.abs(np.fft.rfft(decoded)).max())
+
     def test_invalid_uploads_and_references(self):
         self.assert_api_error(
             self.client.post("audio", files={"file": ("sample.wav", b"fixture")}),
@@ -140,6 +181,9 @@ class ApiTests(unittest.TestCase):
             self.client.post("predictions", json={"audio_id": str(uuid4())}),
             404,
             "AUDIO_NOT_FOUND",
+        )
+        self.assert_api_error(
+            self.client.get(f"audio/{uuid4()}/charts"), 404, "AUDIO_NOT_FOUND"
         )
 
     def test_demo_player_login_switch_and_inventory_isolation(self):
