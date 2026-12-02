@@ -28,7 +28,7 @@ Vue 通过同源路径 `/api/v2` 请求 FastAPI。开发时由 Vite 将该路径
 | `POST /predictions/mock` | 无 | `200`，`{prediction, weapon}` | 可联调，固定模拟 |
 | `POST /predictions` | JSON `{audio_id}` | `200`，`{prediction, weapon}` | 待 C 正式预测，当前 `501` |
 | `POST /audio/{audio_id}/features` | 可省略 JSON 请求体，或传 `{feature_set}` | `200`，`{feature_set, features}` | 待 B 特征提取，当前 `501` |
-| `GET /audio/{audio_id}/charts` | 路径参数 `audio_id` | `200`，`{waveform, spectrum}` | 待图表数据接入，当前 `501` |
+| `GET /audio/{audio_id}/charts` | 路径参数 `audio_id` | `200`，`{waveform, spectrum}` | 已接入，提供 ECharts 坐标 |
 | `GET /weapons` | 无 | `200`，`Weapon[]` | 可联调，读取课程 Excel |
 | `GET /weapons/{weapon_id}` | 整数路径参数 `weapon_id` | `200`，`Weapon` | 可联调，编号查不到返回 `404` |
 | `POST /weapons` | 计划传完整 `Weapon` | `201`，`Weapon` | 预留，当前 `501` |
@@ -53,8 +53,8 @@ Vue 通过同源路径 `/api/v2` 请求 FastAPI。开发时由 Vite 将该路径
 
 | 状态 | 字段 |
 | --- | --- |
-| `available` | `upload`、`mock_prediction`、`weapon_catalog`、`players`、`inventory` |
-| `pending` | `prediction`、`audio_features`、`audio_charts`、`weapon_management`、`history` |
+| `available` | `upload`、`mock_prediction`、`audio_charts`、`weapon_catalog`、`players`、`inventory` |
+| `pending` | `prediction`、`audio_features`、`weapon_management`、`history` |
 
 ### 玩家登录
 
@@ -128,7 +128,7 @@ Vue 通过同源路径 `/api/v2` 请求 FastAPI。开发时由 Vite 将该路径
 
 特征提取可以省略请求体或传 `{}`，此时选择 `basic`。传入 `feature_set` 时可选 `"basic"` 或 `"basic_mfcc"`。成功响应见 [AudioFeatures](04-DATA_SCHEMA.md#audiofeatures)。
 
-图表接口为 ECharts 预留时域波形和单边幅度频谱的坐标序列。图表接入需与 B 确认取样和幅值口径。独立 Streamlit 工具继续使用 `plot_audio()` 返回的两张 Matplotlib 图。坐标定义见 [AudioCharts](04-DATA_SCHEMA.md#audiocharts)。
+图表接口返回时域波形和单边幅度频谱，每组最多 4096 点。超出上限时保留首尾和各区间的极值，幅值沿用音频模块的计算口径。坐标定义见 [AudioCharts](04-DATA_SCHEMA.md#audiocharts)。
 
 ## 3. 异常处理
 
