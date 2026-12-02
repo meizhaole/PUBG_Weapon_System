@@ -1,16 +1,20 @@
 """验证协作骨架可以独立导入并遵守模拟结果约定。"""
 
+import tempfile
+import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import matplotlib.pyplot as plt
 import numpy as np
-import tempfile
-import unittest
-from pathlib import Path
-
 from openpyxl import Workbook
 
-from audio_features import BASIC_FEATURE_COLUMNS, extract_features, plot_audio
+from audio_features import (
+    BASIC_FEATURE_COLUMNS,
+    extract_features,
+    get_audio_chart_points,
+    plot_audio,
+)
 from predict import mock_prediction, predict_mp3
 from weapon_manager import WeaponManager
 
@@ -59,6 +63,29 @@ class InterfaceTests(unittest.TestCase):
         self.assertEqual(spectrum.axes[0].get_xlabel(), "Frequency (Hz)")
         self.assertEqual(tuple(features), BASIC_FEATURE_COLUMNS)
         self.assertTrue(np.isfinite(list(features.values())).all())
+
+    def test_audio_chart_points_match_figures(self):
+        samples = np.array([0.0, 1.0, 0.0, -1.0], dtype=np.float32)
+        with patch("audio_features._load_audio", return_value=(samples, 4)):
+            waveform, spectrum = get_audio_chart_points("sample.mp3")
+            waveform_fig, spectrum_fig = plot_audio("sample.mp3")
+            self.addCleanup(plt.close, waveform_fig)
+            self.addCleanup(plt.close, spectrum_fig)
+
+        self.assertEqual(waveform, [(0.0, 0.0), (0.25, 1.0), (0.5, 0.0), (0.75, -1.0)])
+        self.assertEqual(spectrum, [(0.0, 0.0), (1.0, 2.0), (2.0, 0.0)])
+        for points, figure in ((waveform, waveform_fig), (spectrum, spectrum_fig)):
+            self.assertTrue(
+                all(type(value) is float for point in points for value in point)
+            )
+            np.testing.assert_array_equal(points, figure.axes[0].lines[0].get_xydata())
+
+    def test_audio_chart_points_reject_nonfinite_values(self):
+        with (
+            patch("audio_features._load_audio", return_value=(np.array([np.nan]), 4)),
+            self.assertRaises(ValueError),
+        ):
+            get_audio_chart_points("sample.mp3")
 
     def test_label_mapping_reads_workbook_and_handles_unknown_labels(self):
         with tempfile.TemporaryDirectory() as directory:
