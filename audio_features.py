@@ -39,35 +39,58 @@ def _load_audio(audio_path: str):
     samples = samples.mean(axis = 1)
     return samples,sample_rate
 
-def _plot_waveform(samples,sample_rate):
-    """用采样点编号除以采样率得到秒数，绘制时域波形并返回图对象。"""
+
+def _audio_chart_axes(
+    audio_path: str,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    samples, sample_rate = _load_audio(audio_path)
     time_axis = np.arange(len(samples)) / sample_rate
-    fig,ax = plt.subplots()
-    ax.plot(time_axis,samples,linewidth = 0.7)
+    frequencies = np.fft.rfftfreq(len(samples), d=1 / sample_rate)
+    magnitude = np.abs(np.fft.rfft(samples))
+    return time_axis, samples, frequencies, magnitude
+
+
+def get_audio_chart_points(
+    audio_path: str,
+) -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:
+    """依次返回波形（秒、振幅）和单边频谱（赫兹、幅值）的坐标点。"""
+    time_axis, samples, frequencies, magnitude = _audio_chart_axes(audio_path)
+    if not np.isfinite(samples).all() or not np.isfinite(magnitude).all():
+        raise ValueError("音频图表坐标中出现了非有限数值。")
+    waveform = list(zip(time_axis.tolist(), samples.tolist()))
+    spectrum = list(zip(frequencies.tolist(), magnitude.tolist()))
+    return waveform, spectrum
+
+
+def _plot_waveform(time_axis: np.ndarray, samples: np.ndarray) -> Figure:
+    """绘制时域波形并返回图对象。"""
+    fig, ax = plt.subplots()
+    ax.plot(time_axis, samples, linewidth=0.7)
     ax.set_xlabel("Time (s)")
     ax.set_ylabel("Amplitude")
     ax.set_title("Audio waveform")
     fig.tight_layout()
     return fig
 
-def _plot_spectrum(samples,sample_rate):
-    """对整段波形做实数 FFT，以赫兹为横轴绘制单边幅度频谱并返回图对象。"""
-    magnitude = np.abs(np.fft.rfft(samples))
-    frequencies = np.fft.rfftfreq(len(samples),d = 1/sample_rate)
-    fig,ax = plt.subplots()
-    ax.plot(frequencies,magnitude,linewidth = 0.7)
+
+def _plot_spectrum(frequencies: np.ndarray, magnitude: np.ndarray) -> Figure:
+    """绘制单边幅度频谱并返回图对象。"""
+    fig, ax = plt.subplots()
+    ax.plot(frequencies, magnitude, linewidth=0.7)
     ax.set_xlabel("Frequency (Hz)")
     ax.set_ylabel("FFT magnitude")
     ax.set_title("Single-sided amplitude spectrum")
     fig.tight_layout()
     return fig
 
+
 def plot_audio(audio_path: str) -> tuple[Figure, Figure]:
     """返回波形图和幅度频谱图，由 A 的界面负责展示。"""
-    samples,sample_rate = _load_audio(audio_path)
-    waveform_fig = _plot_waveform(samples,sample_rate)
-    spectrum_fig = _plot_spectrum(samples,sample_rate)
-    return waveform_fig,spectrum_fig
+    time_axis, samples, frequencies, magnitude = _audio_chart_axes(audio_path)
+    waveform_fig = _plot_waveform(time_axis, samples)
+    spectrum_fig = _plot_spectrum(frequencies, magnitude)
+    return waveform_fig, spectrum_fig
+
 
 def _frame_rms(frame):
     """先将一帧的采样值平方，再取平均并开平方，得到该帧的均方根振幅。"""
