@@ -1,6 +1,6 @@
 # C 模块接入说明
 
-本次按 INTERFACE.md 0.6 实现，仅修改 C 的训练、预测代码并新增 C 测试和本文档。A/B 源码、共享接口文档与函数签名保持原约定。训练只依赖 B 已约定的 BASIC_FEATURE_COLUMNS、FeatureSet；不要求 B 增加 CONFIG 或 MFCC_COLUMNS 常量。
+训练和预测遵循 [协作接口](doc/02-INTERFACE.md)。B 批量提取与 C 单条预测共同调用 `extract_features()`。
 
 ## 当前可运行部分
 
@@ -8,27 +8,30 @@
 
 产物在 outputs/course_baseline：metrics.csv 四项指标，*_cv.csv 网格验证，*_per_class.csv 逐类表现，*_confusion.csv 原始混淆计数，figures/*.png 归一化混淆图，cv_folds.csv 验证折，data_audit.json 数量和划分说明，models/ 模型及元数据。基线模型不会自动覆盖项目 models，预测接口也拒绝将课程 CSV 基线用于 MP3。
 
-## B 交付后的正式训练
+## 正式训练与部署
 
-先确认 B 的 basic 为约定 10 列，basic_mfcc 再增加 mfcc_01_mean/std 至 mfcc_13_mean/std（第一项 C0）。B 交付两份含全部 38 类 weapon 标签的 CSV 和特征参数 JSON；训练与推理共同调用 B 的 extract_features。文件名、距离、方向和编号仅追溯，不作为输入。
+把课程录音放在 `data/gun_sound_v2/gun_sound_train/` 和 `data/gun_sound_v2/gun_sound_test/`。目录在别处时，给批量命令指定 `--audio-root`。从项目根目录执行：
 
 ```powershell
-python train.py --train data/train_features.csv --test data/test_features.csv --source audio_reextracted --extractor-config data/feature_config.json --output outputs/formal
+python batch_extract.py --feature-set basic_mfcc
+python train.py --train outputs/features/train_basic_mfcc.csv --test outputs/features/test_basic_mfcc.csv --source audio_reextracted --extractor-config outputs/features/feature_config.json --output outputs/formal
 ```
 
-省略 --feature-set 会运行表内所有完整特征组；也可指定 basic 或 basic_mfcc。给出可靠来源组时追加 --group-column source_group，脚本会拒绝跨训练/测试重复组并使用 StratifiedGroupKFold。不要用样本编号冒充来源。CLI 的路径相对当前目录，默认课程文件则始终从脚本目录定位。Python 调用 train(feature_set='basic') 会跑对应课程 CSV 基线。
+批量提取生成两份 CSV、各自的失败记录及 `feature_config.json` 清单。正式训练核对两份表的摘要、提取器版本和 38 类原始标签。任一批完全失败时没有可供本轮训练使用的清单。文件名、距离、方向和编号用于追溯。
 
-确认 B 的提取参数、同一 MP3 批量/单条数值以及流水线推理一致后，将 outputs/formal/models 的 best_model.joblib 和 feature_columns.json 成对复制到项目 models。评估插图可复制到 outputs/figures，交 A 放入报告。远程 main 已包含 B 的基础音频实现；不要将旧独立交付目录的 MFCC 模型直接配不同的 B 提取器使用。
+省略训练命令的 `--feature-set` 会比较表中完整的特征组，也可指定 `basic` 或 `basic_mfcc`。若两张表已有可靠的录音来源组，追加 `--group-column source_group`，脚本会拒绝跨集合重复组并按组交叉验证。Python 调用 `train(feature_set="basic")` 会跑课程 CSV 基线。
+
+将 `outputs/formal/models/` 中的 `best_model.joblib` 和 `feature_columns.json` 成对复制到项目 `models/`。部署前用同一个 MP3 核对批量特征、单条特征和流水线结果。正式预测可用时，网页继续通过原有上传和识别入口返回结果。
 
 ## 正式预测
 
-`predict_mp3(path) -> PredictionResult` 保留六字段、原始标签和独立 mock_prediction。只调用 B 的约定函数。按元数据排列特征，校验缺列、非有限值、模型列顺序/数量；confidence 取预测类别的概率，而非盲取最大值。缺模型、元数据异常、B 未完成、解码失败均返回 ok=False，其余结果字段为空。模型每次重新读取以免替换文件后沿用旧缓存；B 代码哈希若随元数据提供，会校验是否一致。
+`predict_mp3(path) -> PredictionResult` 保留五个字段、原始标签和独立的 `mock_prediction()`。预测前检查模型摘要、提取器版本及有序特征列，置信度取预测类别的概率。缺少任一模型文件时，HTTP 接口返回固定的 `501` 提示。模型文件或提取版本不匹配时应重新导出配套模型。
 
-`nogun` 展示由 A 已有页面处理，不更改预测标签。此次未运行 A 界面，也未使用远程 B 的提取器重新训练正式模型，因此不宣称真实 MP3 端到端接通。B 后续仅修改绘图也可能使整文件哈希变化；需核对实际特征算法后重新导出配套元数据，不能静默跳过版本校验。
+`nogun` 由页面按现有规则展示。提取器版本仅跟踪音频解码和特征计算，绘图变动不影响已部署模型的校验。
 
 ## 环境与检查
 
-共享环境要求 Python 3.11；本机已使用之前的 Python 3.12 独立实验环境验证，本次实际版本见 outputs/c_environment.txt，不能将本次二进制基线模型当作已经验证的 Python 3.11 交付。组内 3.11 环境安装 requirements.txt 后应重新训练并复验。joblib 和 threadpoolctl 由 scikit-learn 的依赖安装。
+共享环境使用 Python 3.11。已提交课程基线的版本记录在该模型的元数据中。用当前环境部署正式模型前，应从正式特征重新训练并验证。joblib 和 threadpoolctl 由 scikit-learn 的依赖安装。
 
 ```powershell
 python -m unittest discover -s tests -p '*checks.py' -v

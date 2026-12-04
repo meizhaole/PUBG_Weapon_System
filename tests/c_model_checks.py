@@ -13,6 +13,7 @@ import pandas as pd
 from sklearn.dummy import DummyClassifier
 
 import predict
+from audio_features import feature_extractor_signature
 
 
 class ModelChecks(unittest.TestCase):
@@ -25,8 +26,10 @@ class ModelChecks(unittest.TestCase):
         self.audio.write_bytes(b"placeholder; feature extraction is mocked")
         self.meta = {
             "model_name": "fixture",
+            "source": "audio_reextracted",
             "feature_set": "basic",
             "feature_columns": ["duration", "rms_mean"],
+            "extractor_sha256": feature_extractor_signature(),
         }
         self.model = DummyClassifier(strategy="constant", constant="nogun")
         self.model.fit(
@@ -122,6 +125,26 @@ class ModelChecks(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertIn("缺少模型摘要", result["error"])
         load.assert_not_called()
+
+    def test_model_source_is_required(self):
+        del self.meta["source"]
+        self.write_metadata()
+        with patch.object(predict.joblib, "load") as load:
+            result = predict.predict_mp3(str(self.audio))
+        self.assertFalse(result["ok"])
+        load.assert_not_called()
+
+    def test_missing_or_different_extractor_signature_is_rejected(self):
+        del self.meta["extractor_sha256"]
+        for signature in (None, "0" * 64):
+            with self.subTest(signature=signature):
+                if signature is not None:
+                    self.meta["extractor_sha256"] = signature
+                self.write_metadata()
+                with patch.object(predict.joblib, "load") as load:
+                    result = predict.predict_mp3(str(self.audio))
+                self.assertFalse(result["ok"])
+                load.assert_not_called()
 
     def test_model_load_error_does_not_expose_server_path(self):
         model_path = self.root / "models/best_model.joblib"

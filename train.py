@@ -5,7 +5,9 @@ import hashlib
 import json
 import platform
 import time
+from io import BytesIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import joblib
 import matplotlib
@@ -28,9 +30,55 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from threadpoolctl import threadpool_limits
 
-from audio_features import BASIC_FEATURE_COLUMNS, FeatureSet
+from audio_features import (
+    BASIC_FEATURE_COLUMNS,
+    FeatureSet,
+    feature_extractor_signature,
+)
 
 MFCC_COLUMNS = tuple(f"mfcc_{i:02d}_{s}" for i in range(1, 14) for s in ("mean", "std"))
+COURSE_LABELS = frozenset(
+    [
+        "ak",
+        "aug",
+        "awm",
+        "dbs",
+        "deagle",
+        "dp",
+        "g36c",
+        "gro",
+        "k2",
+        "kar",
+        "m16",
+        "m24",
+        "m249",
+        "m4",
+        "mini",
+        "mk",
+        "nogun",
+        "p18c",
+        "p1911",
+        "p90",
+        "p92",
+        "pp",
+        "pump",
+        "qbu",
+        "qbz",
+        "r1895",
+        "r45",
+        "s12k",
+        "scar",
+        "sks",
+        "slr",
+        "tomy",
+        "ump",
+        "uzi",
+        "vec",
+        "verl",
+        "vss",
+        "win",
+    ]
+)
 
 ROOT = Path(__file__).resolve().parent
 SEED = 2026
@@ -66,14 +114,46 @@ def run(
     extractor_config=None,
 ):
     started = time.time()
+    if source not in ("course_csv", "audio_reextracted"):
+        raise ValueError("未知的训练数据来源")
     output = Path(output)
-    output.mkdir(parents=True, exist_ok=True)
-    tr, te = pd.read_csv(train_path), pd.read_csv(test_path)
+    train_data = Path(train_path).read_bytes()
+    test_data = Path(test_path).read_bytes()
+    train_digest = hashlib.sha256(train_data).hexdigest()
+    test_digest = hashlib.sha256(test_data).hexdigest()
+    if train_digest == test_digest:
+        raise ValueError("训练集与测试集内容相同，请提供独立的测试集")
+    formal = source == "audio_reextracted"
+    extractor_digest = feature_extractor_signature() if formal else None
+    manifest_set = None
+    if formal:
+        if not isinstance(extractor_config, dict) or (
+            extractor_config.get("feature_set") not in ("basic", "basic_mfcc")
+            or extractor_config.get("train_sha256") != train_digest
+            or extractor_config.get("test_sha256") != test_digest
+        ):
+            raise ValueError("特征表与批量提取清单不匹配：请使用 --extractor-config")
+        if extractor_config.get("extractor_sha256") != extractor_digest:
+            raise ValueError("提取清单中的提取器与当前版本不同，请重新批量提取")
+        manifest_set = extractor_config["feature_set"]
+        if feature_set == "basic_mfcc" and manifest_set == "basic":
+            raise ValueError("特征提取清单只包含 basic，请重新提取 basic_mfcc")
+    tr = pd.read_csv(BytesIO(train_data))
+    te = pd.read_csv(BytesIO(test_data))
     validate_table(tr, BASIC_FEATURE_COLUMNS)
     validate_table(te, BASIC_FEATURE_COLUMNS)
     y = tr.weapon.astype(str)
     labels = sorted(y.unique())
-    if set(te.weapon.astype(str)) - set(labels):
+    test_labels = set(te.weapon.astype(str))
+    if formal:
+        for name, actual in (("训练集", set(labels)), ("测试集", test_labels)):
+            if actual != COURSE_LABELS:
+                missing = ", ".join(sorted(COURSE_LABELS - actual)) or "无"
+                unknown = ", ".join(sorted(actual - COURSE_LABELS)) or "无"
+                raise ValueError(
+                    f"{name}须包含课程 38 类。缺少 {missing}。未知 {unknown}。"
+                )
+    elif test_labels - set(labels):
         raise ValueError("测试集出现训练集未包含的类别")
     if y.value_counts().min() < 3:
         raise ValueError("每类至少需要三个训练样本进行三折验证")
@@ -106,27 +186,36 @@ def run(
         fold_table["filename"] = tr.filename
     if groups is not None:
         fold_table["source_group"] = groups
-    fold_table.to_csv(output / "cv_folds.csv", index=False)
     feature_sets = {"basic": list(BASIC_FEATURE_COLUMNS)}
-    if all(c in tr and c in te for c in MFCC_COLUMNS):
-        feature_sets["basic_mfcc"] = list(BASIC_FEATURE_COLUMNS + MFCC_COLUMNS)
-    elif any(c.startswith("mfcc_") for c in list(tr.columns) + list(te.columns)):
-        raise ValueError("MFCC 列不完整；要求 13 个系数各自的均值与标准差")
+    if feature_set != "basic" or manifest_set == "basic_mfcc":
+        if all(c in tr and c in te for c in MFCC_COLUMNS):
+            feature_sets["basic_mfcc"] = list(BASIC_FEATURE_COLUMNS + MFCC_COLUMNS)
+        elif manifest_set == "basic_mfcc" or any(
+            c.startswith("mfcc_") for c in list(tr.columns) + list(te.columns)
+        ):
+            raise ValueError("MFCC 列不完整；要求 13 个系数各自的均值与标准差")
     if feature_set is not None:
         if feature_set not in feature_sets:
             raise ValueError("数据缺少所选特征集合")
         feature_sets = {feature_set: feature_sets[feature_set]}
-    if source == "audio_reextracted" and not extractor_config:
-        raise ValueError("正式模型必须提供 B 的特征配置 JSON：--extractor-config")
+    for columns in feature_sets.values():
+        validate_table(tr, columns)
+        validate_table(te, columns)
+    output.mkdir(parents=True, exist_ok=True)
+    fold_table.to_csv(output / "cv_folds.csv", index=False)
     # 白名单选列：文件名、距离、方向和编号永远不会进入 X。
     searches = []
+    smallest_fold = min(len(indices) for indices, _ in folds)
     grids = {
         "KNN": (
             Pipeline(
                 [("scale", StandardScaler()), ("classifier", KNeighborsClassifier())]
             ),
             {
-                "classifier__n_neighbors": [3, 5, 9, 15],
+                "classifier__n_neighbors": [
+                    k for k in (3, 5, 9, 15) if k <= smallest_fold
+                ]
+                or [smallest_fold],
                 "classifier__weights": ["uniform", "distance"],
                 "classifier__p": [1, 2],
             },
@@ -150,8 +239,6 @@ def run(
         ),
     }
     for current_feature_set, columns in feature_sets.items():
-        validate_table(tr, columns)
-        validate_table(te, columns)
         for model_name, (pipeline, grid) in grids.items():
             name = f"{model_name}_{current_feature_set}"
             print(f"TRAIN {name}", flush=True)
@@ -175,14 +262,8 @@ def run(
     winner = max(searches, key=lambda item: item[3].best_score_)
     selected_name, selected_set, selected_columns, selected_search = winner
     model_dir = output / "models"
-    model_dir.mkdir(exist_ok=True)
-    model_path = model_dir / "best_model.joblib"
-    joblib.dump(selected_search.best_estimator_, model_path)
-    import audio_features
-
     meta = {
         "model_name": selected_name,
-        "model_sha256": sha256(model_path),
         "feature_set": selected_set,
         "feature_columns": selected_columns,
         "source": source,
@@ -191,11 +272,9 @@ def run(
         "best_params": selected_search.best_params_,
         "labels": labels,
         "extractor_config": extractor_config,
-        "extractor_sha256": sha256(audio_features.__file__)
-        if source == "audio_reextracted"
-        else None,
-        "train_sha256": sha256(train_path),
-        "test_sha256": sha256(test_path),
+        "extractor_sha256": extractor_digest,
+        "train_sha256": train_digest,
+        "test_sha256": test_digest,
         "versions": {
             "python": platform.python_version(),
             "sklearn": sklearn.__version__,
@@ -203,7 +282,6 @@ def run(
             "pandas": pd.__version__,
         },
     }
-    save_json(model_dir / "feature_columns.json", meta)
     results = []
     for name, evaluated_feature_set, columns, search in searches:
         prediction = search.predict(te[columns])
@@ -301,6 +379,16 @@ def run(
         "seconds": time.time() - started,
     }
     save_json(output / "data_audit.json", audit)
+    model_dir.mkdir(exist_ok=True)
+    with TemporaryDirectory(dir=model_dir) as directory:
+        staging = Path(directory)
+        model_path = staging / "best_model.joblib"
+        metadata_path = staging / "feature_columns.json"
+        joblib.dump(selected_search.best_estimator_, model_path)
+        meta["model_sha256"] = sha256(model_path)
+        save_json(metadata_path, meta)
+        model_path.replace(model_dir / model_path.name)
+        metadata_path.replace(model_dir / metadata_path.name)
     print(f"DONE {output} selected={selected_name}", flush=True)
     return results
 
@@ -334,7 +422,7 @@ if __name__ == "__main__":
     )
     p.add_argument("--feature-set", choices=["basic", "basic_mfcc"])
     p.add_argument(
-        "--extractor-config", type=Path, help="B 的提取参数 JSON；正式训练必填"
+        "--extractor-config", type=Path, help="批量提取生成的清单 JSON；正式训练必填"
     )
     args = p.parse_args()
     config = (
