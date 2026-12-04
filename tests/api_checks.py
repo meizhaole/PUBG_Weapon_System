@@ -34,6 +34,7 @@ class ApiTests(unittest.TestCase):
             workbook.active.append((index, name, 40))
         workbook.save(self.project_dir / "data" / "Arms.xlsx")
         workbook.close()
+        self.enterContext(patch("predict.ROOT", self.project_dir))
         self.app = create_app(self.project_dir)
         self.client = self.enterContext(
             TestClient(self.app, base_url="http://localhost/api/v2/")
@@ -50,6 +51,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(status["capabilities"]["players"], "available")
         self.assertEqual(status["capabilities"]["inventory"], "available")
         self.assertEqual(status["capabilities"]["prediction"], "pending")
+        self.assertEqual(status["capabilities"]["audio_features"], "available")
         self.assertEqual(status["capabilities"]["audio_charts"], "available")
 
         catalog = self.client.get("weapons").json()["data"]
@@ -75,6 +77,42 @@ class ApiTests(unittest.TestCase):
             },
         )
         self.assertEqual(result["weapon"], weapon)
+
+    def test_status_reports_available_formal_prediction(self):
+        with patch("backend.main.is_prediction_available", return_value=True):
+            response = self.client.get("status")
+
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(
+            response.json()["data"]["capabilities"]["prediction"], "available"
+        )
+
+    def test_formal_prediction_with_only_metadata_returns_pending(self):
+        models = self.project_dir / "models"
+        models.mkdir()
+        (models / "feature_columns.json").write_text(
+            json.dumps(
+                {
+                    "model_name": "fixture",
+                    "feature_set": "basic",
+                    "feature_columns": list(BASIC_FEATURE_COLUMNS),
+                    "source": "audio_reextracted",
+                }
+            ),
+            encoding="utf-8",
+        )
+        with BytesIO() as payload:
+            sf.write(payload, np.zeros(4410, dtype=np.float32), 44100, format="MP3")
+            upload = self.client.post(
+                "audio", files={"file": ("silence.mp3", payload.getvalue())}
+            )
+        self.assertEqual(upload.status_code, 201, upload.text)
+        response = self.client.post(
+            "predictions", json={"audio_id": upload.json()["data"]["audio_id"]}
+        )
+
+        self.assert_api_error(response, 501, "NOT_IMPLEMENTED")
+        self.assertEqual(response.json()["error"]["message"], "C 的正式预测尚未接入。")
 
     def test_upload_reference_and_pending_integrations(self):
         payload = b"fixture for file transport only"
