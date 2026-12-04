@@ -176,11 +176,13 @@ def run(
     selected_name, selected_set, selected_columns, selected_search = winner
     model_dir = output / "models"
     model_dir.mkdir(exist_ok=True)
-    joblib.dump(selected_search.best_estimator_, model_dir / "best_model.joblib")
+    model_path = model_dir / "best_model.joblib"
+    joblib.dump(selected_search.best_estimator_, model_path)
     import audio_features
 
     meta = {
         "model_name": selected_name,
+        "model_sha256": sha256(model_path),
         "feature_set": selected_set,
         "feature_columns": selected_columns,
         "source": source,

@@ -1,5 +1,6 @@
 """C 的接口契约与失效分支；通过替身隔离尚未交付的 B。"""
 
+import hashlib
 import json
 import tempfile
 import unittest
@@ -40,10 +41,15 @@ class ModelChecks(unittest.TestCase):
         self.addCleanup(self.root_patch.stop)
 
     def save(self):
+        model_path = self.root / "models/best_model.joblib"
+        joblib.dump(self.model, model_path)
+        self.meta["model_sha256"] = hashlib.sha256(model_path.read_bytes()).hexdigest()
+        self.write_metadata()
+
+    def write_metadata(self):
         (self.root / "models/feature_columns.json").write_text(
             json.dumps(self.meta), encoding="utf-8"
         )
-        joblib.dump(self.model, self.root / "models/best_model.joblib")
 
     def test_original_label_and_predicted_class_probability(self):
         # 字典顺序与元数据相反；Dummy constant 的预测类概率未必是最大概率。
@@ -87,13 +93,42 @@ class ModelChecks(unittest.TestCase):
         self.assertIn("基线", predict.predict_mp3(str(self.audio))["error"])
 
     def test_model_missing_and_replaced_without_restart(self):
-        (self.root / "models/best_model.joblib").unlink()
-        self.assertFalse(predict.predict_mp3(str(self.audio))["ok"])
-        self.save()
+        for filename in ("best_model.joblib", "feature_columns.json"):
+            with self.subTest(filename=filename):
+                (self.root / "models" / filename).unlink()
+                result = predict.predict_mp3(str(self.audio))
+                self.assertFalse(result["ok"])
+                self.assertEqual(result["error"], "C 的正式预测尚未接入。")
+                self.save()
         with patch.object(
             predict, "extract_features", return_value={"duration": 1.0, "rms_mean": 2.0}
         ):
             self.assertTrue(predict.predict_mp3(str(self.audio))["ok"])
+
+    def test_model_and_metadata_from_different_exports_are_rejected(self):
+        self.model.constant = "m4"
+        joblib.dump(self.model, self.root / "models/best_model.joblib")
+        with patch.object(predict.joblib, "load") as load:
+            result = predict.predict_mp3(str(self.audio))
+        self.assertFalse(result["ok"])
+        self.assertIn("摘要不一致", result["error"])
+        load.assert_not_called()
+
+    def test_legacy_model_metadata_without_digest_is_rejected(self):
+        del self.meta["model_sha256"]
+        self.write_metadata()
+        with patch.object(predict.joblib, "load") as load:
+            result = predict.predict_mp3(str(self.audio))
+        self.assertFalse(result["ok"])
+        self.assertIn("缺少模型摘要", result["error"])
+        load.assert_not_called()
+
+    def test_model_load_error_does_not_expose_server_path(self):
+        model_path = self.root / "models/best_model.joblib"
+        with patch.object(predict.joblib, "load", side_effect=OSError(str(model_path))):
+            result = predict.predict_mp3(str(self.audio))
+        self.assertFalse(result["ok"])
+        self.assertNotIn(str(model_path), result["error"])
 
 
 if __name__ == "__main__":
