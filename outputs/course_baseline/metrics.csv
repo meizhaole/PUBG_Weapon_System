@@ -1,0 +1,3 @@
+experiment,feature_set,n_features,accuracy,macro_precision,macro_recall,macro_f1,cv_macro_f1,selected_for_demo,best_params
+KNN_basic,basic,10,0.6788154897494305,0.5757182197073702,0.5610371184025178,0.5494880156746236,0.5137070003899056,False,"{""classifier__n_neighbors"": 5, ""classifier__p"": 1, ""classifier__weights"": ""distance""}"
+RandomForest_basic,basic,10,0.6799544419134397,0.5899417937308084,0.5889402389741674,0.5677817635466841,0.5798991434179027,True,"{""classifier__max_depth"": null, ""classifier__max_features"": 0.5, ""classifier__min_samples_leaf"": 2}"
