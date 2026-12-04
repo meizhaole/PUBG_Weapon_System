@@ -1,11 +1,16 @@
 """B 负责音频读取、绘图和特征提取。"""
 
 from __future__ import annotations
+
+import ast
+import hashlib
+from pathlib import Path
 from typing import TYPE_CHECKING, Literal
-import soundfile as sf
-import numpy as np
-import matplotlib.pyplot as plt
+
 import librosa
+import matplotlib.pyplot as plt
+import numpy as np
+import soundfile as sf
 
 if TYPE_CHECKING:
     from matplotlib.figure import Figure
@@ -222,6 +227,32 @@ def extract_features(audio_path: str, feature_set: FeatureSet = "basic") -> dict
     if not np.isfinite(list(features.values())).all():
         raise ValueError("音频特征中出现了非有限数值。")
     return features
+
+
+def feature_extractor_signature() -> str:
+    """标识解码和特征提取实现，忽略绘图代码与源码换行格式。"""
+    feature_functions = (
+        "_load_audio",
+        "_frame_audio",
+        "_frame_rms",
+        "_frame_zcr",
+        "_spectral_centroid",
+        "_spectral_bandwidth",
+        "_spectral_rolloff",
+        "_summarize_mfcc",
+        "extract_features",
+    )
+    module = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+    functions = {
+        node.name: node for node in module.body if isinstance(node, ast.FunctionDef)
+    }
+    signature = "\n".join(
+        [repr(BASIC_FEATURE_COLUMNS)]
+        + [ast.unparse(functions[name]) for name in feature_functions]
+    )
+    return hashlib.sha256(signature.encode("utf-8")).hexdigest()
+
+
 if __name__ == "__main__":
     audio_path = r"D:\PUBG\原始音频文件\gun_sound_test\ak_0m_center_0000.mp3"
     

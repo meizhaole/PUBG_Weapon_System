@@ -11,7 +11,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from audio_features import extract_features
+from audio_features import extract_features, feature_extractor_signature
 
 ROOT = Path(__file__).resolve().parent
 PREDICTION_PENDING = "C 的正式预测尚未接入。"
@@ -55,15 +55,12 @@ def _load():
         or len(set(columns)) != len(columns)
     ):
         raise _PredictionError("模型元数据无效：检查模型名、特征集合与有序列名。")
-    if meta.get("source") == "course_csv":
+    source = meta.get("source")
+    if source == "course_csv":
         raise _PredictionError("课程 CSV 基线不能直接用于现场音频；需先完成同流程训练")
-    import audio_features
-
-    if (
-        meta.get("extractor_sha256")
-        and hashlib.sha256(Path(audio_features.__file__).read_bytes()).hexdigest()
-        != meta["extractor_sha256"]
-    ):
+    if source != "audio_reextracted":
+        raise _PredictionError("模型元数据缺少正式特征来源，请重新训练和部署。")
+    if meta.get("extractor_sha256") != feature_extractor_signature():
         raise _PredictionError(
             "特征提取代码与训练版本不同，请恢复配套版本或重新提取并训练"
         )
@@ -149,7 +146,7 @@ def predict_mp3(audio_path: str) -> PredictionResult:
         if exc.__cause__ is not None:
             LOGGER.debug("正式预测请求失败", exc_info=True)
         result["error"] = str(exc)
-    except Exception:  # noqa: BLE001 - 预测边界不向调用方暴露底层异常
+    except Exception:
         LOGGER.exception("正式预测发生异常")
         result["error"] = "正式预测失败，请检查音频和模型配置。"
     return result
