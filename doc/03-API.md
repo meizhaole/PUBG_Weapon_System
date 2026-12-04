@@ -53,8 +53,10 @@ Vue 通过同源路径 `/api/v2` 请求 FastAPI。开发时由 Vite 将该路径
 
 | 状态 | 字段 |
 | --- | --- |
-| `available` | `upload`、`mock_prediction`、`audio_charts`、`weapon_catalog`、`players`、`inventory` |
-| `pending` | `prediction`、`audio_features`、`weapon_management`、`history` |
+| `available` | `upload`、`mock_prediction`、`audio_features`、`audio_charts`、`weapon_catalog`、`players`、`inventory` |
+| `pending` | `weapon_management`、`history` |
+
+`prediction` 在已部署模型通过读取、提取器版本和配对校验时为 `available`，其余情况为 `pending`。
 
 ### 玩家登录
 

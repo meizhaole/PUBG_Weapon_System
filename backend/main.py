@@ -11,7 +11,13 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, FastAPI, Request, UploadFile
 
 from audio_features import extract_features, get_audio_chart_points
-from predict import PredictionResult, mock_prediction, predict_mp3
+from predict import (
+    PREDICTION_PENDING,
+    PredictionResult,
+    is_prediction_available,
+    mock_prediction,
+    predict_mp3,
+)
 from weapon_manager import PROJECT_DIR, WeaponManager
 
 from .errors import ApiError, register_error_handlers
@@ -33,7 +39,6 @@ from .schemas import (
 
 MAX_AUDIO_BYTES = 20 * 1024 * 1024
 MAX_AUDIO_CHART_POINTS = 4096
-FORMAL_PREDICTION_PENDING = "C 的正式预测尚未接入。"
 NOT_IMPLEMENTED = {501: {"model": ErrorResponse, "description": "功能待接入"}}
 MISSING_AUDIO = {404: {"model": ErrorResponse, "description": "上传记录不存在"}}
 
@@ -80,8 +85,8 @@ def system_status() -> Success[StatusData]:
             capabilities={
                 "upload": "available",
                 "mock_prediction": "available",
-                "prediction": "pending",
-                "audio_features": "pending",
+                "prediction": "available" if is_prediction_available() else "pending",
+                "audio_features": "available",
                 "audio_charts": "available",
                 "weapon_catalog": "available",
                 "weapon_management": "pending",
@@ -133,12 +138,11 @@ def predict_audio(
     try:
         result = predict_mp3(str(path))
     except NotImplementedError as error:
-        raise ApiError(501, "NOT_IMPLEMENTED", FORMAL_PREDICTION_PENDING) from error
+        raise ApiError(501, "NOT_IMPLEMENTED", PREDICTION_PENDING) from error
 
     if not result["ok"]:
-        # 当前 C 的占位函数按既有约定通过 PredictionResult 返回失败。
-        if result["error"] == FORMAL_PREDICTION_PENDING:
-            raise ApiError(501, "NOT_IMPLEMENTED", FORMAL_PREDICTION_PENDING)
+        if result["error"] == PREDICTION_PENDING:
+            raise ApiError(501, "NOT_IMPLEMENTED", PREDICTION_PENDING)
         raise ApiError(422, "PREDICTION_FAILED", result["error"] or "正式预测失败。")
     return prediction_response(result, request.app.state.weapon_manager)
 
