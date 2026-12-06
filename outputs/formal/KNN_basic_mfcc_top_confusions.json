@@ -1,0 +1,77 @@
+[
+  {
+    "count": 24,
+    "true": "ak",
+    "predicted": "m4"
+  },
+  {
+    "count": 17,
+    "true": "m4",
+    "predicted": "ak"
+  },
+  {
+    "count": 8,
+    "true": "ak",
+    "predicted": "m24"
+  },
+  {
+    "count": 6,
+    "true": "m24",
+    "predicted": "ak"
+  },
+  {
+    "count": 4,
+    "true": "aug",
+    "predicted": "qbz"
+  },
+  {
+    "count": 2,
+    "true": "ump",
+    "predicted": "p18c"
+  },
+  {
+    "count": 2,
+    "true": "m4",
+    "predicted": "p1911"
+  },
+  {
+    "count": 2,
+    "true": "m249",
+    "predicted": "p1911"
+  },
+  {
+    "count": 2,
+    "true": "m16",
+    "predicted": "gro"
+  },
+  {
+    "count": 2,
+    "true": "m16",
+    "predicted": "aug"
+  },
+  {
+    "count": 2,
+    "true": "kar",
+    "predicted": "m24"
+  },
+  {
+    "count": 2,
+    "true": "dbs",
+    "predicted": "deagle"
+  },
+  {
+    "count": 2,
+    "true": "aug",
+    "predicted": "m249"
+  },
+  {
+    "count": 2,
+    "true": "ak",
+    "predicted": "vss"
+  },
+  {
+    "count": 2,
+    "true": "ak",
+    "predicted": "deagle"
+  }
+]

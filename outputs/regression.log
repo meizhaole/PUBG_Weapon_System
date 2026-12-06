@@ -1,0 +1,43 @@
+C:\Users\Lenovo\Desktop\人工智能实训\C同学_模型训练与评估\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+test_demo_player_login_switch_and_inventory_isolation (api_checks.ApiTests.test_demo_player_login_switch_and_inventory_isolation) ... ok
+test_failed_save_keeps_previous_inventory (api_checks.ApiTests.test_failed_save_keeps_previous_inventory) ... ok
+test_formal_prediction_with_only_metadata_returns_pending (api_checks.ApiTests.test_formal_prediction_with_only_metadata_returns_pending) ... ok
+test_invalid_uploads_and_references (api_checks.ApiTests.test_invalid_uploads_and_references) ... ok
+test_old_state_keeps_existing_players_and_other_data (api_checks.ApiTests.test_old_state_keeps_existing_players_and_other_data) ... ok
+test_player_and_inventory_survive_restart (api_checks.ApiTests.test_player_and_inventory_survive_restart) ... ok
+test_status_catalog_and_mock (api_checks.ApiTests.test_status_catalog_and_mock) ... ok
+test_status_reports_available_formal_prediction (api_checks.ApiTests.test_status_reports_available_formal_prediction) ... ok
+test_upload_reference_and_pending_integrations (api_checks.ApiTests.test_upload_reference_and_pending_integrations) ... ok
+test_valid_mp3_returns_basic_features (api_checks.ApiTests.test_valid_mp3_returns_basic_features) ... ok
+test_valid_mp3_returns_bounded_chart_points (api_checks.ApiTests.test_valid_mp3_returns_bounded_chart_points) ... ok
+test_manifest_binds_both_csvs_and_is_removed_before_failed_rerun (batch_checks.BatchChecks.test_manifest_binds_both_csvs_and_is_removed_before_failed_rerun) ... ok
+test_signature_ignores_plotting_and_line_endings (batch_checks.BatchChecks.test_signature_ignores_plotting_and_line_endings) ... ok
+test_legacy_model_metadata_without_digest_is_rejected (c_model_checks.ModelChecks.test_legacy_model_metadata_without_digest_is_rejected) ... ok
+test_missing_and_nonfinite_features (c_model_checks.ModelChecks.test_missing_and_nonfinite_features) ... ok
+test_missing_or_different_extractor_signature_is_rejected (c_model_checks.ModelChecks.test_missing_or_different_extractor_signature_is_rejected) ... ok
+test_model_and_metadata_from_different_exports_are_rejected (c_model_checks.ModelChecks.test_model_and_metadata_from_different_exports_are_rejected) ... ok
+test_model_load_error_does_not_expose_server_path (c_model_checks.ModelChecks.test_model_load_error_does_not_expose_server_path) ... ok
+test_model_missing_and_replaced_without_restart (c_model_checks.ModelChecks.test_model_missing_and_replaced_without_restart) ... ok
+test_model_source_is_required (c_model_checks.ModelChecks.test_model_source_is_required) ... ok
+test_original_label_and_predicted_class_probability (c_model_checks.ModelChecks.test_original_label_and_predicted_class_probability) ... ok
+test_pending_b_and_corrupt_metadata (c_model_checks.ModelChecks.test_pending_b_and_corrupt_metadata) ... ok
+test_stale_metadata_and_baseline_rejected (c_model_checks.ModelChecks.test_stale_metadata_and_baseline_rejected) ... ok
+test_audio_chart_points_match_figures (interface_checks.InterfaceTests.test_audio_chart_points_match_figures) ... ok
+test_audio_chart_points_reject_nonfinite_values (interface_checks.InterfaceTests.test_audio_chart_points_reject_nonfinite_values) ... ok
+test_audio_interfaces_return_figures_and_basic_features (interface_checks.InterfaceTests.test_audio_interfaces_return_figures_and_basic_features) ... ok
+test_formal_prediction_does_not_use_mock (interface_checks.InterfaceTests.test_formal_prediction_does_not_use_mock) ... ok
+test_formal_prediction_reports_missing_file (interface_checks.InterfaceTests.test_formal_prediction_reports_missing_file) ... ok
+test_label_mapping_reads_workbook_and_handles_unknown_labels (interface_checks.InterfaceTests.test_label_mapping_reads_workbook_and_handles_unknown_labels) ... ok
+test_mock_returns_explicit_result (interface_checks.InterfaceTests.test_mock_returns_explicit_result) ... ok
+test_formal_tables_require_all_course_labels (training_checks.TrainingInputChecks.test_formal_tables_require_all_course_labels) ... ok
+test_identical_train_and_test_tables_are_rejected (training_checks.TrainingInputChecks.test_identical_train_and_test_tables_are_rejected) ... ok
+test_modified_table_does_not_match_the_manifest (training_checks.TrainingInputChecks.test_modified_table_does_not_match_the_manifest) ... ok
+
+----------------------------------------------------------------------
+Ran 33 tests in 9.038s
+
+OK
+train 成功 1 失败 0
+test 成功 1 失败 0
+train 成功 1 失败 0
