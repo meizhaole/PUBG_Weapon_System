@@ -17,7 +17,9 @@ export function startDebugBus() {
 }
 
 export function emitApiDebug(detail: ApiDebugEvent) {
-  window.dispatchEvent(
-    new CustomEvent<ApiDebugEvent>(debugEventName, { detail }),
-  );
+  if (import.meta.env.DEV) {
+    window.dispatchEvent(
+      new CustomEvent<ApiDebugEvent>(debugEventName, { detail }),
+    );
+  }
 }
