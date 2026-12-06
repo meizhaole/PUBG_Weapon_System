@@ -1,6 +1,6 @@
 # PUBG 武器库存与音频识别联调 V2.0
 
-Vue 页面通过 FastAPI 提供玩家登录、自己的武器库存管理、MP3 上传、模拟识别和正式预测。`app.py` 是可选的 Streamlit 独立联调入口。模拟识别固定返回标签 `m4`，并从课程武器表查到 M416，置信度为 `null`。
+Vue 页面通过 FastAPI 提供玩家登录、自己的武器库存管理、MP3 上传、模拟识别和正式预测。模拟识别固定返回标签 `m4`，并从课程武器表查到 M416，置信度为 `null`。
 
 第一次接触这个项目，从 [01 入门指南](doc/01-入门指南.md) 开始。先跑通一次模拟，再按 A、B、C 的分工做自己的第一步。
 
@@ -10,10 +10,7 @@ flowchart LR
     API --> Catalog[WeaponManager 与 Arms.xlsx]
     API --> Players[玩家账号与库存 data/state.json]
     API --> Mock[已有模拟预测]
-    Streamlit[Streamlit 联调入口] --> Catalog
-    Streamlit --> Mock
-    Streamlit --> Algorithms[B 的音频函数与 C 的预测函数]
-    API --> Algorithms
+    API --> Algorithms[B 的音频函数与 C 的预测函数]
 ```
 
 ## 项目目录
@@ -25,7 +22,6 @@ flowchart LR
 | `frontend/` | Vue 3、TypeScript、Vite、Element Plus，以及 ECharts 波形和频谱组件 |
 | `backend/` | FastAPI 入口、音频与目录路由、玩家路由及共享业务逻辑 |
 | `doc/` | 按阅读顺序编号的入门指南与对接规范 |
-| `app.py` | 可选的 Streamlit 联调入口 |
 | `audio_features.py`、`train.py`、`predict.py` | B 的绘图和特征接口、C 的训练和预测接口 |
 | `config/label_map.json`、`data/` | 标签映射、课程 Excel、两份课程 CSV 和原始录音目录 |
 | `models/`、`outputs/formal/` | 本地模型部署目录、交付的正式模型对与评估结果 |
@@ -33,11 +29,12 @@ flowchart LR
 
 ## 日常启动
 
-依赖装好后，打开两个 PowerShell 终端，分别进入对应目录。后端终端先激活 `pubg-team` 环境。
+依赖装好后，在两个 PowerShell 终端分别启动 FastAPI 和 Vue。
 
 **后端终端（`backend/`）**
 
 ```powershell
+conda activate pubg-team
 python -m uvicorn backend.main:app --app-dir ..
 ```
 
@@ -86,14 +83,6 @@ Copy-Item -LiteralPath 'outputs/formal/models/best_model.joblib', 'outputs/forma
 
 启动服务后，`GET /api/v2/status` 中的 `capabilities.prediction` 应为 `available`。在 Vue 上传有效 MP3 并运行正式预测，成功时接口返回 `200`。缺少任一模型文件时返回 `501`。[模型交接与核验](C_HANDOFF.md)
 
-## Streamlit 独立联调（可选）
-
-需要单独检查 Matplotlib 绘图或预测时，在项目根目录运行以下命令。日常演示只需启动 Vue 和 FastAPI。部署模型后，可在 Streamlit 选择“正式预测”并上传 MP3，也可选择“模拟联调”。
-
-```powershell
-python -m streamlit run app.py
-```
-
 ## 对接文档与阅读顺序
 
 | 阅读顺序 | 用来解决什么问题 |
@@ -106,7 +95,7 @@ python -m streamlit run app.py
 
 ### V2.0 接口变更
 
-- A 负责 Vue、FastAPI、信息管理和联调。上传 MP3 后点“查看波形与频谱”，Vue 显示两张 ECharts 图。Streamlit 使用 `plot_audio()` 展示 Matplotlib 图。
+- A 负责 Vue、FastAPI、信息管理和联调。上传 MP3 后点“查看波形与频谱”，Vue 显示两张 ECharts 图。
 - 玩家可创建账号、登录、退出并切换账号，在自己的库存中添加武器、更新弹药数、移除和查看持有列表。零发弹药表示仍持有该武器。
 - B 的绘图和特征提取已接入。正式预测使用本地部署的模型对。武器目录写入与历史接口仍待接入。
 - 上传文件位于 FastAPI 单进程的临时目录。正常停服会清理该批文件，重启后需重新上传。模拟结果不会写入库存或历史。
@@ -124,8 +113,8 @@ python -m streamlit run app.py
 ```powershell
 python -m pip install ruff
 python -m unittest discover -s tests -p '*_checks.py' -v
-python -m ruff check backend app.py tests/api_checks.py tests/interface_checks.py
-python -m ruff format --check backend app.py tests/api_checks.py tests/interface_checks.py
+python -m ruff check backend tests/api_checks.py tests/interface_checks.py
+python -m ruff format --check backend tests/api_checks.py tests/interface_checks.py
 npm.cmd --prefix frontend run lint
 npm.cmd --prefix frontend run format:check
 npm.cmd --prefix frontend run build
@@ -137,6 +126,5 @@ npm.cmd --prefix frontend run build
 | FastAPI | OpenAPI 列出 21 项 HTTP 操作。库存访问受当前会话约束，未登录返回 `401`，跨账号访问返回 `403`。 |
 | 前端检查 | ESLint、Prettier、TypeScript 和 Vite 构建均通过。 |
 | Vue 浏览器联调 | Playwright 验证账号与库存、模拟识别查库存，以及上传 MP3 后绘制波形和频谱。 |
-| Streamlit 独立联调 | 模拟识别仍显示 `m4` 和 M416。 |
 
 部署正式模型后，可以用同一段有效 MP3 验证上传、网页图表和正式识别。
