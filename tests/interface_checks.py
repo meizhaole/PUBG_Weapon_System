@@ -43,7 +43,8 @@ class InterfaceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "input.mp3"
             path.write_bytes(b"placeholder")
-            result = predict_mp3(str(path))
+            with patch("predict.ROOT", Path(directory)):
+                result = predict_mp3(str(path))
         self.assertFalse(result["ok"])
         self.assertIsNone(result["model_name"])
         self.assertIn("尚未接入", result["error"])
