@@ -3,6 +3,7 @@
 import json
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 from shutil import copyfile
@@ -394,6 +395,150 @@ class ApiTests(unittest.TestCase):
             manager.set_inventory("20260002", 2, 9)
         self.assertEqual(manager.get_inventory("20260002"), {})
         self.assertEqual(manager.state_path.read_bytes(), state_before)
+
+    def test_history_preserves_records_and_isolates_players(self):
+        manager = self.app.state.weapon_manager
+        first = manager.add_history("20260001", "same.mp3", "m4")
+        second = manager.add_history("20260001", "same.mp3", "m4")
+        other_player = manager.add_history("20260002", "silence.mp3", "nogun")
+        unknown_weapon = manager.add_history("20260001", "outside.mp3", "dbs")
+
+        self.assertEqual(
+            [
+                first["history_id"],
+                second["history_id"],
+                other_player["history_id"],
+                unknown_weapon["history_id"],
+            ],
+            [1, 2, 3, 4],
+        )
+        self.assertEqual(
+            set(first),
+            {
+                "history_id",
+                "player_id",
+                "audio_file",
+                "dataset_label",
+                "weapon_id",
+                "recognized_at",
+            },
+        )
+        self.assertEqual(first["audio_file"], "same.mp3")
+        self.assertEqual(first["dataset_label"], "m4")
+        self.assertEqual(first["weapon_id"], 2)
+        datetime.strptime(first["recognized_at"], "%Y-%m-%d %H:%M:%S")
+        self.assertIsNone(other_player["weapon_id"])
+        self.assertIsNone(unknown_weapon["weapon_id"])
+
+        first_player_history = manager.get_history("20260001")
+        self.assertEqual(
+            [record["history_id"] for record in first_player_history], [4, 2, 1]
+        )
+        self.assertEqual(
+            [record["history_id"] for record in manager.get_history("20260002")],
+            [3],
+        )
+        first_player_history[0]["dataset_label"] = "changed"
+        first_player_history.clear()
+        self.assertEqual(manager.get_history("20260001")[0]["dataset_label"], "dbs")
+
+    def test_history_ids_are_unique_when_added_concurrently(self):
+        manager = self.app.state.weapon_manager
+        with ThreadPoolExecutor(max_workers=8) as executor:
+            records = list(
+                executor.map(
+                    lambda index: manager.add_history(
+                        "20260001", f"record-{index}.mp3", "m4"
+                    ),
+                    range(24),
+                )
+            )
+
+        self.assertEqual(
+            sorted(record["history_id"] for record in records), list(range(1, 25))
+        )
+        self.assertEqual(
+            len({record["history_id"] for record in manager.get_history("20260001")}),
+            24,
+        )
+
+    def test_history_ids_resume_after_restart_and_reconcile_old_counter(self):
+        manager = self.app.state.weapon_manager
+        first = manager.add_history("20260001", "first.mp3", "m4")
+        state = json.loads(manager.state_path.read_text(encoding="utf-8"))
+        state["next_history_id"] = 1
+        manager.state_path.write_text(
+            json.dumps(state, ensure_ascii=False), encoding="utf-8"
+        )
+
+        restarted = WeaponManager(self.project_dir)
+        restarted.load_data()
+        second = restarted.add_history("20260002", "second.mp3", "nogun")
+        restarted_again = WeaponManager(self.project_dir)
+        restarted_again.load_data()
+        third = restarted_again.add_history("20260001", "third.mp3", "m4")
+
+        self.assertEqual(
+            [first["history_id"], second["history_id"], third["history_id"]],
+            [1, 2, 3],
+        )
+
+    def test_failed_history_save_keeps_history_counter_and_inventory(self):
+        manager = self.app.state.weapon_manager
+        manager.set_inventory("20260002", 2, 9)
+        state_before = manager.state_path.read_bytes()
+        history_before = manager.get_history("20260002")
+        inventory_before = manager.get_inventory("20260002")
+        next_history_id_before = manager._state["next_history_id"]
+
+        with (
+            patch.object(manager, "_write_state", side_effect=OSError("无法写盘")),
+            self.assertRaises(OSError),
+        ):
+            manager.add_history("20260002", "failed.mp3", "m4")
+
+        self.assertEqual(manager.get_history("20260002"), history_before)
+        self.assertEqual(manager._state["next_history_id"], next_history_id_before)
+        self.assertEqual(manager.get_inventory("20260002"), inventory_before)
+        self.assertEqual(manager.state_path.read_bytes(), state_before)
+        self.assertEqual(
+            manager.add_history("20260002", "retry.mp3", "m4")["history_id"],
+            next_history_id_before,
+        )
+
+    def test_history_add_handles_old_state_without_history_fields(self):
+        manager = self.app.state.weapon_manager
+        old_state = {
+            "next_player_seq": 2,
+            "weapons": {"2": {"weapon_id": 2, "weapon_name": "旧目录数据"}},
+            "players": {
+                "20260001": {
+                    "player_id": "20260001",
+                    "nickname": "已有玩家",
+                    "inventory": {"2": 8},
+                }
+            },
+            "player_credentials": {
+                "20260001": {"salt": "保留盐值", "digest": "保留摘要"}
+            },
+            "custom_data": {"preserve": True},
+        }
+        manager.state_path.write_text(
+            json.dumps(old_state, ensure_ascii=False), encoding="utf-8"
+        )
+        manager.load_data()
+
+        record = manager.add_history("20260001", "legacy.mp3", "m4")
+        state = json.loads(manager.state_path.read_text(encoding="utf-8"))
+
+        self.assertEqual(record["history_id"], 1)
+        self.assertEqual(state["history"], [record])
+        self.assertEqual(state["next_history_id"], 2)
+        self.assertEqual(state["weapons"], old_state["weapons"])
+        self.assertEqual(state["players"], old_state["players"])
+        self.assertEqual(state["player_credentials"], old_state["player_credentials"])
+        self.assertEqual(state["custom_data"], old_state["custom_data"])
+        self.assertEqual(manager.get_inventory("20260001"), {2: 8})
 
     def test_old_state_keeps_existing_players_and_other_data(self):
         manager = WeaponManager(self.project_dir)
