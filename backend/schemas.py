@@ -6,7 +6,8 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from audio_features import FeatureSet
-from weapon_manager import PLAYER_ID_PATTERN
+
+from .weapon_manager import PLAYER_ID_PATTERN
 
 Data = TypeVar("Data")
 

@@ -2,10 +2,12 @@
 
 import json
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from pathlib import Path
 from shutil import copyfile
 from tempfile import TemporaryDirectory
+from threading import Event
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -16,7 +18,7 @@ from openpyxl import Workbook
 
 from audio_features import BASIC_FEATURE_COLUMNS
 from backend.main import create_app
-from weapon_manager import WeaponManager
+from backend.weapon_manager import WeaponManager
 
 
 class ApiTests(unittest.TestCase):
@@ -319,6 +321,68 @@ class ApiTests(unittest.TestCase):
             )
             self.assertEqual(restarted.post("auth/login", json=login).status_code, 200)
             self.assertEqual(restarted.get(inventory_path).json(), {"data": {"6": 12}})
+
+    def test_weapon_catalog_returns_isolated_snapshots(self):
+        manager = self.app.state.weapon_manager
+        weapons = manager.list_weapons()
+        self.assertEqual([weapon.weapon_id for weapon in weapons], list(range(1, 7)))
+        weapons[1].weapon_name = "已修改列表中的快照"
+        weapons.clear()
+
+        weapon = manager.get_weapon(2)
+        self.assertEqual(weapon.weapon_name, "M416")
+        weapon.weapon_name = "已修改单条快照"
+        self.assertEqual(manager.get_weapon_by_label("m4").weapon_name, "M416")
+        self.assertEqual(len(manager.list_weapons()), 6)
+
+    def test_inventory_mutations_return_their_own_commit(self):
+        player_id = "20260002"
+        self.assertEqual(
+            self.client.post(
+                "auth/login", json={"player_id": player_id, "password": "666666"}
+            ).status_code,
+            200,
+        )
+        manager = self.app.state.weapon_manager
+        store = manager.set_inventory
+        url = f"players/{player_id}/inventory/2"
+
+        def check_response(method, send_request, expected):
+            first_committed = Event()
+            resume_first = Event()
+            mutate = getattr(manager, method)
+
+            def pause_after_commit(*args):
+                inventory = mutate(*args)
+                first_committed.set()
+                self.assertTrue(resume_first.wait(timeout=10))
+                return inventory
+
+            with (
+                patch.object(manager, method, side_effect=pause_after_commit),
+                ThreadPoolExecutor(max_workers=1) as executor,
+            ):
+                response_future = executor.submit(send_request)
+                try:
+                    self.assertTrue(first_committed.wait(timeout=10))
+                    inventory = store(player_id, 2, 11)
+                    inventory.clear()
+                finally:
+                    resume_first.set()
+                response = response_future.result(timeout=10)
+
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json(), {"data": expected})
+            self.assertEqual(manager.get_inventory(player_id), {2: 11})
+
+        with self.subTest(method="PUT"):
+            check_response(
+                "set_inventory",
+                lambda: self.client.put(url, json={"ammo": 7}),
+                {"2": 7},
+            )
+        with self.subTest(method="DELETE"):
+            check_response("remove_inventory", lambda: self.client.delete(url), {})
 
     def test_failed_save_keeps_previous_inventory(self):
         manager = self.app.state.weapon_manager

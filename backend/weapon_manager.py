@@ -13,7 +13,7 @@ from typing import TypedDict
 
 from openpyxl import load_workbook
 
-PROJECT_DIR = Path(__file__).resolve().parent
+PROJECT_DIR = Path(__file__).resolve().parents[1]
 PLAYER_ID_PATTERN = r"^2026[0-9]{4}$"
 COURSE_CATEGORIES = {
     (1, "M249"): "轻机枪",
@@ -75,7 +75,7 @@ class WeaponManager:
         self.label_map: dict[str, int] = json.loads(
             (project_dir / "config" / "label_map.json").read_text(encoding="utf-8")
         )
-        self.weapons: dict[int, Weapon] = {}
+        self._weapons: dict[int, Weapon] = {}
         self.state_path = project_dir / "data" / "state.json"
         self._lock = RLock()
         self._state: dict = {}
@@ -98,12 +98,18 @@ class WeaponManager:
                     and name.strip()
                 ):
                     category = COURSE_CATEGORIES.get((weapon_id, name))
-                    self.weapons[weapon_id] = Weapon(weapon_id, name, damage, category)
+                    self._weapons[weapon_id] = Weapon(weapon_id, name, damage, category)
         finally:
             workbook.close()
 
+    def list_weapons(self) -> list[Weapon]:
+        with self._lock:
+            return [replace(weapon) for weapon in self._weapons.values()]
+
     def get_weapon(self, weapon_id: int) -> Weapon | None:
-        return self.weapons.get(weapon_id)
+        with self._lock:
+            weapon = self._weapons.get(weapon_id)
+            return replace(weapon) if weapon is not None else None
 
     def get_weapon_by_label(self, label: str) -> Weapon | None:
         weapon_id = self.label_map.get(label)
@@ -147,7 +153,7 @@ class WeaponManager:
             stocked = {
                 weapon_id: ammo
                 for weapon_id, ammo in DEMO_STOCK.items()
-                if (weapon := self.weapons.get(weapon_id)) and weapon.category
+                if (weapon := self._weapons.get(weapon_id)) and weapon.category
             }
             players = {
                 "20260001": Player("20260001", "配备库存玩家", stocked),
@@ -182,7 +188,7 @@ class WeaponManager:
         state.setdefault("history", [])
         if "weapons" not in state:
             state["weapons"] = {
-                weapon_id: asdict(weapon) for weapon_id, weapon in self.weapons.items()
+                weapon_id: asdict(weapon) for weapon_id, weapon in self._weapons.items()
             }
         self._write_state(state)
         self._state = state
@@ -252,23 +258,27 @@ class WeaponManager:
         with self._lock:
             return self._players[player_id].inventory.copy()
 
-    def set_inventory(self, player_id: str, weapon_id: int, ammo: int) -> None:
+    def set_inventory(
+        self, player_id: str, weapon_id: int, ammo: int
+    ) -> dict[int, int]:
         if type(ammo) is not int or ammo < 0:
             raise ValueError("弹药数必须是非负整数。")
-        if weapon_id not in self.weapons:
-            raise KeyError(weapon_id)
         with self._lock:
+            if weapon_id not in self._weapons:
+                raise KeyError(weapon_id)
             player = self._players[player_id]
             inventory = {**player.inventory, weapon_id: ammo}
             self._save_inventory(player, inventory)
+            return inventory.copy()
 
-    def remove_inventory(self, player_id: str, weapon_id: int) -> None:
+    def remove_inventory(self, player_id: str, weapon_id: int) -> dict[int, int]:
         with self._lock:
             player = self._players[player_id]
             inventory = player.inventory.copy()
             if weapon_id in inventory:
                 del inventory[weapon_id]
                 self._save_inventory(player, inventory)
+            return inventory.copy()
 
     def _save_inventory(self, player: Player, inventory: dict[int, int]) -> None:
         players = {

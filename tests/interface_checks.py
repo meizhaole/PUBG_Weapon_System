@@ -15,8 +15,8 @@ from audio_features import (
     get_audio_chart_points,
     plot_audio,
 )
+from backend.weapon_manager import WeaponManager
 from predict import mock_prediction, predict_mp3
-from weapon_manager import WeaponManager
 
 
 class InterfaceTests(unittest.TestCase):
@@ -107,12 +107,14 @@ class InterfaceTests(unittest.TestCase):
             self.assertIsNotNone(weapon)
             self.assertEqual(weapon.weapon_id, 2)
             self.assertEqual(weapon.weapon_name, "M416")
-            self.assertIs(manager.get_weapon(2), weapon)
+            snapshot = manager.get_weapon(2)
+            self.assertEqual(snapshot, weapon)
+            self.assertIsNot(snapshot, weapon)
             kar = manager.get_weapon_by_label("kar")
             self.assertIsNotNone(kar)
             self.assertEqual(kar.weapon_id, 6)
             self.assertEqual(kar.weapon_name, "98K")
-            self.assertIs(manager.get_weapon(6), kar)
+            self.assertEqual(manager.get_weapon(6), kar)
             self.assertIsNone(manager.get_weapon_by_label("nogun"))
             self.assertIsNone(manager.get_weapon_by_label("dbs"))
 
