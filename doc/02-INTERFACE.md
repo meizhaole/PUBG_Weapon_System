@@ -6,7 +6,7 @@
 
 | 负责人 | 文件 | 交接内容 |
 | --- | --- | --- |
-| A · 界面、信息管理与联调 | `frontend/`、`backend/`、`app.py`、`weapon_manager.py`、`config/label_map.json` | 维护 Vue、FastAPI 和独立 Streamlit 入口。调用 B、C 的接口，负责玩家登录页、武器和玩家管理、库存、历史及状态管理。 |
+| A · 界面、信息管理与联调 | `frontend/`、`backend/`、`app.py`、`config/label_map.json` | 维护 Vue、FastAPI 和独立 Streamlit 入口。调用 B、C 的接口，负责玩家登录页、武器和玩家管理、库存、历史及状态管理。 |
 | B · 音频与特征 | `audio_features.py` | 给 A 交付两张 Matplotlib 图，给 C 交付特征函数、批量特征表和提取配置。 |
 | C · 训练、评估与预测 | `train.py`、`predict.py` | 交付训练流水线、评估结果、模型文件和有序特征元数据，给 A 提供单文件预测。 |
 
@@ -120,8 +120,8 @@ def mock_prediction() -> PredictionResult:
 | `add_player(nickname: str) -> Player`、`get_player(player_id: str) -> Player \| None` | 已接入，创建时分配玩家编号。 |
 | `register_player(nickname: str, password: str) -> Player`、`authenticate_player(player_id: str, password: str) -> Player \| None` | 已接入，供 HTTP 注册和登录使用。 |
 | `get_inventory(player_id: str) -> dict[int, int]` | 已接入，返回当前库存。 |
-| `set_inventory(player_id: str, weapon_id: int, ammo: int) -> None` | 已接入，添加持有项或设置弹药数。 |
-| `remove_inventory(player_id: str, weapon_id: int) -> None` | 已接入，移除持有项。 |
+| `set_inventory(player_id: str, weapon_id: int, ammo: int) -> dict[int, int]` | 已接入，添加持有项或设置弹药数，返回本次保存的库存副本。 |
+| `remove_inventory(player_id: str, weapon_id: int) -> dict[int, int]` | 已接入，移除持有项并返回库存副本。 |
 | `add_history(player_id: str, audio_file: str, dataset_label: str) -> HistoryRecord` | 历史写入待接入，由 A 分配编号、记录时间并查询武器编号。 |
 | `get_history(player_id: str) -> list[HistoryRecord]` | 历史查询待接入。 |
 

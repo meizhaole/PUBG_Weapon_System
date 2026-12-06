@@ -19,7 +19,8 @@
 ## 本轮验证
 
 - 本机 Conda 环境 `pubg-team` 使用 Python 3.12.7。依赖检查和 33 项回归全部通过。正式模型在该环境完成交接核验，`m4_0m_center_0366.mp3` 的批量、单条和预测入口均返回 `m4`，置信度为 1.0。此前 Vue 和 Streamlit 的浏览器联调均显示 M416。
-- 前端 ESLint、TypeScript 和 Vite 构建通过。Windows 检出的 CRLF 会触发 Prettier 的默认换行检查，按下文的 `--end-of-line auto` 复验。
+- 前端 ESLint、TypeScript 和 Vite 构建通过。前端文本通过 Git 固定为 LF，使用标准 Prettier 命令复验。
+- A 的模块拆分通过 35 项回归。浏览器已验证换号和重新登录时丢弃旧预测，目录刷新失败时保留上次结果。
 
 ## A 的执行顺序
 
@@ -38,7 +39,7 @@ flowchart LR
 | --- | --- |
 | 可以直接实现 | 访客保留音频分析和正式预测预览。只有已登录玩家的成功正式预测写入本人历史。 |
 | 需要核对老师原文 | 武器目录排序字段和方向、可编辑者、删除与库存的关系，以及是否需要玩家列表。仓库的[课程要求转述](doc/02-INTERFACE.md#5-a-的-python-接口)确认了创建、切换玩家和库存恢复，以及识别结果匹配当前玩家库存。 |
-| 当前保留预留 | `GET /api/v2/players` 当前返回 `501`。老师明确要求玩家列表时，再确认可见范围和字段。 |
+| 全体玩家列表 | `GET /api/v2/players` 当前返回 `501`。老师明确要求玩家列表时，再确认可见范围和字段。 |
 
 ### 1. 课程录音与 B/C 交接已完成
 
@@ -47,7 +48,7 @@ flowchart LR
 
 ### 2. 在 `WeaponManager` 实现历史读取和持久化
 
-**涉及文件**　[weapon_manager.py](weapon_manager.py)、`tests/`、[数据结构](doc/04-DATA_SCHEMA.md#3-历史与状态文件)。
+**涉及文件**　[weapon_manager.py](backend/weapon_manager.py)、`tests/`、[数据结构](doc/04-DATA_SCHEMA.md#3-历史与状态文件)。
 
 1. 补齐当前的 `add_history()` 和 `get_history()` 占位，沿用 `HistoryRecord` 的六个字段。将服务器本地时间写入 `recognized_at`，格式为 `YYYY-MM-DD HH:MM:SS`。保留原始文件名和模型标签。用 `get_weapon_by_label()` 查询当前目录中的武器编号，库外标签和 `nogun` 的 `weapon_id` 为 `null`。
 2. 在单进程的现有 `_lock` 内分配跨玩家自增编号，按 `max(next_history_id, 已用最大编号 + 1)` 处理旧数据。历史和计数放入同一份新状态，复用 `_write_state()`。写盘成功后再替换内存状态。旧文件缺历史字段时按空记录处理，保留库存、凭据、目录及其余字段。
@@ -59,11 +60,11 @@ flowchart LR
 
 ### 3. 从正式预测接到本人历史 API
 
-**涉及文件**　[backend/main.py](backend/main.py)、[backend/players.py](backend/players.py)、`backend/schemas.py`、`tests/api_checks.py` 和 [HTTP 契约](doc/03-API.md)。
+**涉及文件**　[backend/audio.py](backend/audio.py)、[backend/players.py](backend/players.py)、`backend/schemas.py`、`tests/api_checks.py` 和 [HTTP 契约](doc/03-API.md)。
 
 1. 上传成功后保存 `audio_id → filename`，与临时音频在同一进程内管理。复用上传响应中的清理后名称。进程重启后旧编号失效，已写入历史的名称仍可读取。
 2. 正式预测在开始本次请求时确认 Cookie 对应的玩家，并绑定此次写入身份。预测成功且有标签时，只有有效会话才写历史。保留 `{prediction, weapon}` 结构及访客预览。模拟、无效编号、缺模型和预测失败均不写入。历史写盘失败由统一错误处理返回 `500`。
-3. 将 `GET /api/v2/players/{player_id}/history` 的 `501` 占位换成本人查询，复用 `OwnedPlayer`。若转到玩家路由，删除 `backend/main.py` 中同路径的旧占位。新增六字段的响应模型，更新原有的 `501` 测试断言。未登录返回 `401`，访问其他玩家返回 `403`，本人无记录返回 `{"data": []}`。链路通过后更新 `capabilities.history`。
+3. 将 `GET /api/v2/players/{player_id}/history` 的 `501` 占位换成本人查询，复用 `OwnedPlayer`。在玩家路由中替换现有占位。新增六字段的响应模型，更新原有的 `501` 测试断言。未登录返回 `401`，访问其他玩家返回 `403`，本人无记录返回 `{"data": []}`。链路通过后更新 `capabilities.history`。
 
 **完成条件**　同一 `audio_id` 的两次成功请求写入两条历史，名称与上传响应相同。覆盖 `m4`、`nogun`、库外标签、访客、写盘失败和预测错误。已有成功响应及错误码保持兼容。
 
@@ -74,7 +75,7 @@ flowchart LR
 **涉及文件**　[App.vue](frontend/src/App.vue)、[api.ts](frontend/src/api.ts)、`types.ts`，以及按现有结构新增的历史展示组件。
 
 1. 登录或恢复会话时查询本人历史，显示时间、文件名、原始标签和可查到的武器信息，处理加载、空列表和失败状态。复用现有的 `HistoryRecord` 类型。历史中仍可展示已下架武器的原编号。
-2. 当前账号的正式预测成功后刷新历史，`nogun` 和库外标签也要刷新。库存照常按可查到的武器匹配。退出、登录失效或切换账号时，立即清掉账号相关结果与历史，用会话和请求代次丢弃过期的结果、错误和加载状态更新，同一账号重新登录也产生新会话代次。库存刷新使用发起预测时的账号，避免慢响应完成后读取新账号的库存。
+2. 当前账号的正式预测成功后刷新历史，`nogun` 和库外标签也要刷新。库存照常按可查到的武器匹配。退出、登录失效或切换账号时，立即清掉账号相关结果与历史，用会话和请求代次丢弃过期的结果、错误和加载状态更新，同一账号重新登录也产生新会话代次。现有音频工作区按发起请求时的会话丢弃过期预测和库存结果。历史请求沿用该规则。
 3. 沿用 [PredictionSummary.vue](frontend/src/PredictionSummary.vue) 对 `nogun`、库外标签、已持有、未持有和零弹药的展示。
 
 **完成条件**　用 Playwright CLI 验证登录、预测后刷新、账号切换、退出和重载。人为延迟旧账号的预测或历史请求，确认新账号仅显示自己的结果。模拟和错误分支不增加历史。
@@ -83,7 +84,7 @@ flowchart LR
 
 ### 5. 完成武器目录新增、修改、删除和排序
 
-**涉及文件**　[weapon_manager.py](weapon_manager.py)、`backend/main.py`、`backend/schemas.py`、Vue 目录组件和 `tests/api_checks.py`。
+**涉及文件**　[weapon_manager.py](backend/weapon_manager.py)、`backend/weapons.py`、`backend/schemas.py`、Vue 目录组件和 `tests/api_checks.py`。
 
 1. 开放写入之前确认课程规则，并更新 [HTTP 契约](doc/03-API.md)。建议的起点为公开读取、写入需要经确认的登录身份，列表按编号升序。库存仍引用的条目（含零弹药）建议返回 `409`，保留关联历史。课程指定排序时，明确方向、空值位置和并列时的编号排序。
 2. 首次从 `Arms.xlsx` 初始化目录。当前 `load_data()` 只恢复玩家字段，启动时实际查库仍读 Excel。实现从 `data/state.json` 恢复已保存目录并把 JSON 编号还原为整数，兼容旧记录缺少伤害、分类、射速的情况。区分旧空目录和明确保存过的空目录，识别旧 Excel 快照与正式保存的目录，回归验证重启后已删条目仍为缺失。
@@ -110,7 +111,7 @@ conda run -n pubg-team python verify_handoff.py
 ```powershell
 conda run -n pubg-team python -m unittest discover -s tests -p '*_checks.py' -v
 npm.cmd --prefix frontend run lint
-npm.cmd --prefix frontend run format:check -- --end-of-line auto
+npm.cmd --prefix frontend run format:check
 npm.cmd --prefix frontend run build
 ```
 

@@ -1,6 +1,6 @@
 # PUBG 武器库存与音频识别联调 V2.0
 
-Vue 页面通过 FastAPI 提供玩家登录、自己的武器库存管理、MP3 上传、模拟识别和正式预测。`app.py` 也可独立启动 Streamlit。模拟识别固定返回标签 `m4`，并从课程武器表查到 M416，置信度为 `null`。
+Vue 页面通过 FastAPI 提供玩家登录、自己的武器库存管理、MP3 上传、模拟识别和正式预测。`app.py` 是可选的 Streamlit 独立联调入口。模拟识别固定返回标签 `m4`，并从课程武器表查到 M416，置信度为 `null`。
 
 第一次接触这个项目，从 [01 入门指南](doc/01-入门指南.md) 开始。先跑通一次模拟，再按 A、B、C 的分工做自己的第一步。
 
@@ -23,9 +23,9 @@ flowchart LR
 | 路径 | 内容 |
 | --- | --- |
 | `frontend/` | Vue 3、TypeScript、Vite、Element Plus，以及 ECharts 波形和频谱组件 |
-| `backend/` | FastAPI 入口、HTTP 数据模型和错误响应 |
+| `backend/` | FastAPI 入口、音频与目录路由、玩家路由及共享业务逻辑 |
 | `doc/` | 按阅读顺序编号的入门指南与对接规范 |
-| `app.py`、`weapon_manager.py` | Streamlit 联调入口、武器目录及玩家、库存、历史的 Python 接口 |
+| `app.py` | 可选的 Streamlit 联调入口 |
 | `audio_features.py`、`train.py`、`predict.py` | B 的绘图和特征接口、C 的训练和预测接口 |
 | `config/label_map.json`、`data/` | 标签映射、课程 Excel、两份课程 CSV 和原始录音目录 |
 | `models/`、`outputs/formal/` | 本地模型部署目录、交付的正式模型对与评估结果 |
@@ -86,9 +86,9 @@ Copy-Item -LiteralPath 'outputs/formal/models/best_model.joblib', 'outputs/forma
 
 启动服务后，`GET /api/v2/status` 中的 `capabilities.prediction` 应为 `available`。在 Vue 上传有效 MP3 并运行正式预测，成功时接口返回 `200`。缺少任一模型文件时返回 `501`。[模型交接与核验](C_HANDOFF.md)
 
-## Streamlit 独立联调
+## Streamlit 独立联调（可选）
 
-在项目根目录运行以下命令。部署模型后，可在页面选择“正式预测”并上传 MP3，也可选择“模拟联调”。
+需要单独检查 Matplotlib 绘图或预测时，在项目根目录运行以下命令。日常演示只需启动 Vue 和 FastAPI。部署模型后，可在 Streamlit 选择“正式预测”并上传 MP3，也可选择“模拟联调”。
 
 ```powershell
 python -m streamlit run app.py
@@ -124,8 +124,8 @@ python -m streamlit run app.py
 ```powershell
 python -m pip install ruff
 python -m unittest discover -s tests -p '*_checks.py' -v
-python -m ruff check backend weapon_manager.py tests/api_checks.py
-python -m ruff format --check backend weapon_manager.py tests/api_checks.py
+python -m ruff check backend app.py tests/api_checks.py tests/interface_checks.py
+python -m ruff format --check backend app.py tests/api_checks.py tests/interface_checks.py
 npm.cmd --prefix frontend run lint
 npm.cmd --prefix frontend run format:check
 npm.cmd --prefix frontend run build
@@ -133,7 +133,7 @@ npm.cmd --prefix frontend run build
 
 | 检查 | 本阶段结果 |
 | --- | --- |
-| Python 接口回归 | 16 项通过，覆盖账号与库存、模拟识别、音频上传、特征和图表坐标。 |
+| Python 接口回归 | 覆盖账号与库存、模拟识别、音频上传、特征和图表坐标。测试总数见命令输出。 |
 | FastAPI | OpenAPI 列出 21 项 HTTP 操作。库存访问受当前会话约束，未登录返回 `401`，跨账号访问返回 `403`。 |
 | 前端检查 | ESLint、Prettier、TypeScript 和 Vite 构建均通过。 |
 | Vue 浏览器联调 | Playwright 验证账号与库存、模拟识别查库存，以及上传 MP3 后绘制波形和频谱。 |
