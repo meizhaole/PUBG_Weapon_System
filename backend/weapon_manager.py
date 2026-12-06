@@ -3,6 +3,7 @@
 import json
 import os
 from dataclasses import asdict, dataclass, field, replace
+from datetime import datetime
 from hashlib import pbkdf2_hmac
 from hmac import compare_digest
 from pathlib import Path
@@ -291,7 +292,42 @@ class WeaponManager:
         self, player_id: str, audio_file: str, dataset_label: str
     ) -> HistoryRecord:
         """由系统分配记录 ID、记录时间并查询可选的武器 ID。"""
-        raise NotImplementedError("A 的历史写入尚未接入。")
+        with self._lock:
+            history = self._state.get("history", [])
+            next_history_id = self._state.get("next_history_id", 1)
+            latest_history_id = max(
+                (record.get("history_id", 0) for record in history), default=0
+            )
+            history_id = max(next_history_id, latest_history_id + 1)
+            weapon = (
+                self.get_weapon_by_label(dataset_label)
+                if dataset_label != "nogun"
+                else None
+            )
+            record: HistoryRecord = {
+                "history_id": history_id,
+                "player_id": player_id,
+                "audio_file": audio_file,
+                "dataset_label": dataset_label,
+                "weapon_id": weapon.weapon_id if weapon is not None else None,
+                "recognized_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            }
+            state = {
+                **self._state,
+                "history": [*history, record],
+                "next_history_id": history_id + 1,
+            }
+            self._write_state(state)
+            self._state = state
+            return record.copy()
 
     def get_history(self, player_id: str) -> list[HistoryRecord]:
-        raise NotImplementedError("A 的历史查询尚未接入。")
+        with self._lock:
+            history = self._state.get("history", [])
+            records = (record for record in history if record["player_id"] == player_id)
+            return [
+                record.copy()
+                for record in sorted(
+                    records, key=lambda record: record["history_id"], reverse=True
+                )
+            ]
