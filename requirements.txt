@@ -1,15 +1,24 @@
-# 老师提供的课程依赖
-numpy
-pandas
-scikit-learn
-librosa
+# 正式模型训练与音频特征提取
+numpy==2.5.5
+pandas==3.1.2
+scipy==1.18.1
+scikit-learn==1.9.1
+joblib==1.6.0
+threadpoolctl==3.8.0
+librosa==1.0.1
+soundfile==0.14.0
+numba==0.68.1
+llvmlite==0.50.0
+soxr==1.2.0
+matplotlib==3.11.2
+pillow==13.0.0
+
+# 课程工具
 tqdm
-soundfile
-matplotlib
 seaborn
 
 # 界面与 Excel 读取
-streamlit==1.44.1
+streamlit==1.68.0
 openpyxl==3.1.5
 
 # FastAPI 接口
@@ -17,3 +26,6 @@ fastapi>=0.115.12,<1
 pydantic>=2.10,<3
 uvicorn>=0.34.2,<1
 python-multipart>=0.0.22,<1
+
+# 接口回归测试
+httpx==0.29.0
