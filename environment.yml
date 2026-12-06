@@ -2,7 +2,7 @@ name: pubg-team
 channels:
   - defaults
 dependencies:
-  - python=3.11
+  - python=3.12.7
   - pip
   - pip:
       - -r requirements.txt

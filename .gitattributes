@@ -1,0 +1,2 @@
+# Keep the exact feature-table bytes used in the training manifest.
+/outputs/features/*_basic_mfcc.csv -text whitespace=cr-at-eol
