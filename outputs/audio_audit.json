@@ -1,0 +1,8 @@
+{
+  "files": {
+    "train": 1317,
+    "test": 878
+  },
+  "identical_audio_across_splits": 0,
+  "provenance": "Original recording groups unconfirmed; identical bytes check cannot exclude correlated clips."
+}

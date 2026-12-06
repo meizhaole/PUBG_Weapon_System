@@ -1,0 +1,9 @@
+TRAIN KNN_basic
+TRAIN RandomForest_basic
+TRAIN KNN_basic_mfcc
+TRAIN RandomForest_basic_mfcc
+RESULT {"experiment": "KNN_basic", "feature_set": "basic", "n_features": 10, "accuracy": 0.6822323462414579, "macro_precision": 0.5589495129255093, "macro_recall": 0.5701835835985927, "macro_f1": 0.5484968052168318, "cv_macro_f1": 0.513157970650497, "selected_for_demo": false, "best_params": "{\"classifier__n_neighbors\": 3, \"classifier__p\": 1, \"classifier__weights\": \"distance\"}"}
+RESULT {"experiment": "RandomForest_basic", "feature_set": "basic", "n_features": 10, "accuracy": 0.6913439635535308, "macro_precision": 0.5998842584004322, "macro_recall": 0.5970068069091564, "macro_f1": 0.5784270906880309, "cv_macro_f1": 0.5653524084843112, "selected_for_demo": false, "best_params": "{\"classifier__max_depth\": 20, \"classifier__max_features\": \"sqrt\", \"classifier__min_samples_leaf\": 1}"}
+RESULT {"experiment": "KNN_basic_mfcc", "feature_set": "basic_mfcc", "n_features": 36, "accuracy": 0.8542141230068337, "macro_precision": 0.8383385020892973, "macro_recall": 0.8372231747605493, "macro_f1": 0.8279704177326932, "cv_macro_f1": 0.8231434252548689, "selected_for_demo": true, "best_params": "{\"classifier__n_neighbors\": 3, \"classifier__p\": 2, \"classifier__weights\": \"distance\"}"}
+RESULT {"experiment": "RandomForest_basic_mfcc", "feature_set": "basic_mfcc", "n_features": 36, "accuracy": 0.8485193621867881, "macro_precision": 0.8514432882814357, "macro_recall": 0.8234676855475555, "macro_f1": 0.8189760686753931, "cv_macro_f1": 0.8023653162898272, "selected_for_demo": false, "best_params": "{\"classifier__max_depth\": 20, \"classifier__max_features\": 0.5, \"classifier__min_samples_leaf\": 2}"}
+DONE outputs\formal selected=KNN_basic_mfcc
