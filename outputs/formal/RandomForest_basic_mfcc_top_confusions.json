@@ -1,0 +1,77 @@
+[
+  {
+    "count": 26,
+    "true": "m4",
+    "predicted": "ak"
+  },
+  {
+    "count": 16,
+    "true": "ak",
+    "predicted": "m4"
+  },
+  {
+    "count": 6,
+    "true": "dbs",
+    "predicted": "m4"
+  },
+  {
+    "count": 4,
+    "true": "ak",
+    "predicted": "m24"
+  },
+  {
+    "count": 3,
+    "true": "pump",
+    "predicted": "m4"
+  },
+  {
+    "count": 3,
+    "true": "m24",
+    "predicted": "ak"
+  },
+  {
+    "count": 3,
+    "true": "aug",
+    "predicted": "m249"
+  },
+  {
+    "count": 2,
+    "true": "slr",
+    "predicted": "uzi"
+  },
+  {
+    "count": 2,
+    "true": "p1911",
+    "predicted": "m4"
+  },
+  {
+    "count": 2,
+    "true": "m4",
+    "predicted": "p1911"
+  },
+  {
+    "count": 2,
+    "true": "m4",
+    "predicted": "m24"
+  },
+  {
+    "count": 2,
+    "true": "m16",
+    "predicted": "qbz"
+  },
+  {
+    "count": 2,
+    "true": "m16",
+    "predicted": "gro"
+  },
+  {
+    "count": 2,
+    "true": "k2",
+    "predicted": "verl"
+  },
+  {
+    "count": 2,
+    "true": "dbs",
+    "predicted": "ak"
+  }
+]

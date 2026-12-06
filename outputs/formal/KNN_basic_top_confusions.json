@@ -1,0 +1,77 @@
+[
+  {
+    "count": 37,
+    "true": "ak",
+    "predicted": "m4"
+  },
+  {
+    "count": 30,
+    "true": "m4",
+    "predicted": "ak"
+  },
+  {
+    "count": 5,
+    "true": "ump",
+    "predicted": "p92"
+  },
+  {
+    "count": 5,
+    "true": "ak",
+    "predicted": "m24"
+  },
+  {
+    "count": 5,
+    "true": "ak",
+    "predicted": "aug"
+  },
+  {
+    "count": 4,
+    "true": "m16",
+    "predicted": "aug"
+  },
+  {
+    "count": 3,
+    "true": "scar",
+    "predicted": "aug"
+  },
+  {
+    "count": 3,
+    "true": "p18c",
+    "predicted": "vec"
+  },
+  {
+    "count": 3,
+    "true": "m4",
+    "predicted": "m16"
+  },
+  {
+    "count": 3,
+    "true": "m24",
+    "predicted": "ak"
+  },
+  {
+    "count": 3,
+    "true": "aug",
+    "predicted": "m4"
+  },
+  {
+    "count": 3,
+    "true": "aug",
+    "predicted": "k2"
+  },
+  {
+    "count": 3,
+    "true": "ak",
+    "predicted": "scar"
+  },
+  {
+    "count": 2,
+    "true": "win",
+    "predicted": "slr"
+  },
+  {
+    "count": 2,
+    "true": "win",
+    "predicted": "awm"
+  }
+]

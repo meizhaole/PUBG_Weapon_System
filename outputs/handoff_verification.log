@@ -1,0 +1,46 @@
+{
+  "git_commit": "9a4dcb64e8b18fd292c7529c5907a99123e5a585",
+  "python": "3.12.7",
+  "versions": {
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "scikit-learn": "1.9.1",
+    "librosa": "1.0.1",
+    "soundfile": "0.14.0",
+    "joblib": "1.6.0",
+    "matplotlib": "3.11.2",
+    "scipy": "1.18.1"
+  },
+  "counts": {
+    "train": {
+      "success": 1317,
+      "failed": 0,
+      "classes": 38,
+      "minimum_class_samples": 8
+    },
+    "test": {
+      "success": 878,
+      "failed": 0,
+      "classes": 38,
+      "minimum_class_samples": 5
+    }
+  },
+  "sample": {
+    "filename": "m4_0m_center_0366.mp3",
+    "true_label": "m4",
+    "batch_prediction": "m4",
+    "single_prediction": "m4",
+    "predict_mp3": {
+      "ok": true,
+      "label": "m4",
+      "confidence": 1.0,
+      "model_name": "KNN_basic_mfcc",
+      "error": null
+    },
+    "maximum_feature_absolute_error": 0.0,
+    "consistent": true
+  },
+  "source_groups": "unconfirmed; sample-level stratified training CV; no claim of cross-recording independence",
+  "extractor_sha256": "e43b9ad0fb3f89de9a6fd3167ccae9c1cb69b88ff02583a0ac111b5764e4f252",
+  "model_sha256": "2d244e492817ff92cb4c3c8580f82d70eaa8de51f7298053e9280d40f5fbd8f4"
+}
