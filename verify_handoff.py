@@ -53,7 +53,18 @@ def main():
     single = extract_features(str(audio), meta["feature_set"])
     batch_values = row[columns].to_numpy(dtype=float)
     single_values = np.array([single[c] for c in columns])
-    np.testing.assert_allclose(single_values, batch_values, rtol=1e-8, atol=1e-8)
+    mfcc = np.array([column.startswith("mfcc_") for column in columns])
+    np.testing.assert_allclose(
+        single_values[~mfcc], batch_values[~mfcc], rtol=1e-8, atol=1e-8
+    )
+    # MFCC 输入为 float32，不同机器的计算允许一个相对机器精度的误差。
+    mfcc_precision = np.finfo(np.float32).eps
+    np.testing.assert_allclose(
+        single_values[mfcc],
+        batch_values[mfcc],
+        rtol=mfcc_precision,
+        atol=mfcc_precision,
+    )
     model = joblib.load(out / "models/best_model.joblib")
     batch_label = str(model.predict(pd.DataFrame([batch_values], columns=columns))[0])
     single_label = str(model.predict(pd.DataFrame([single_values], columns=columns))[0])
