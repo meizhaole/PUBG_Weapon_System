@@ -26,8 +26,8 @@ Vue 通过同源路径 `/api/v2` 请求 FastAPI。开发时由 Vite 将该路径
 | `GET /status` | 无 | `200`，`{api_version, capabilities}` | 可联调 |
 | `POST /audio` | Multipart 字段 `file` | `201`，`{audio_id, filename, size_bytes}` | 可联调 |
 | `POST /predictions/mock` | 无 | `200`，`{prediction, weapon}` | 可联调，固定模拟 |
-| `POST /predictions` | JSON `{audio_id}` | `200`，`{prediction, weapon}` | 待 C 正式预测，当前 `501` |
-| `POST /audio/{audio_id}/features` | 可省略 JSON 请求体，或传 `{feature_set}` | `200`，`{feature_set, features}` | 待 B 特征提取，当前 `501` |
+| `POST /predictions` | JSON `{audio_id}` | `200`，`{prediction, weapon}` | 已接入，缺少任一模型文件时返回 `501` |
+| `POST /audio/{audio_id}/features` | 可省略 JSON 请求体，或传 `{feature_set}` | `200`，`{feature_set, features}` | 已接入，支持 `basic` 和 `basic_mfcc` |
 | `GET /audio/{audio_id}/charts` | 路径参数 `audio_id` | `200`，`{waveform, spectrum}` | 已接入，提供 ECharts 坐标 |
 | `GET /weapons` | 无 | `200`，`Weapon[]` | 可联调，读取课程 Excel |
 | `GET /weapons/{weapon_id}` | 整数路径参数 `weapon_id` | `200`，`Weapon` | 可联调，编号查不到返回 `404` |
@@ -124,7 +124,9 @@ Vue 通过同源路径 `/api/v2` 请求 FastAPI。开发时由 Vite 将该路径
 
 前端在登录后用返回的 `weapon_id` 匹配当前玩家库存，显示持有情况和剩余弹药。模拟识别只查询库存。
 
-正式接口当前接收 `{audio_id}`，按上传编号查找文件并调用 `predict_mp3()`。正式预测和历史写入均待接入。接入后，正式预测成功且后端核对当前玩家后，才将该玩家编号、上传原始文件名和模型返回的原始标签写入历史。[历史字段](04-DATA_SCHEMA.md#historyrecord)
+正式接口接收 `{audio_id}`，查找上传文件并调用 `predict_mp3()`。安装共享环境并 [成对部署](../README.md#部署正式模型) 后，预测成功时返回 `200`。缺少任一模型文件时返回 `501`，模型校验或预测失败时返回 `422`。
+
+历史写入仍待接入。接入后，后端将在正式预测成功并核对当前玩家后保存玩家编号、上传原始文件名和模型返回的原始标签。[历史字段](04-DATA_SCHEMA.md#historyrecord)
 
 ### 音频特征与 ECharts 序列
 
@@ -150,6 +152,6 @@ Vue 通过同源路径 `/api/v2` 请求 FastAPI。开发时由 Vite 将该路径
 | `422` | `AUDIO_READ_FAILED`、`INVALID_AUDIO` | B 的音频处理报告读文件失败或音频无效。 |
 | `422` | `PREDICTION_FAILED` | C 的函数返回可预期的正式预测失败。 |
 | `500` | `INTERNAL_ERROR` | 服务发生非预期异常。 |
-| `501` | `NOT_IMPLEMENTED` | 当前功能待接入。 |
+| `501` | `NOT_IMPLEMENTED` | 正式模型或元数据文件缺失，或请求了尚未接入的功能。 |
 
 调用方根据 HTTP 状态处理失败，显示 `error.message`，可按 `error.code` 给出针对性提示。正式预测接口不会用模拟响应代替实际预测。

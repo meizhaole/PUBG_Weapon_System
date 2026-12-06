@@ -1,6 +1,6 @@
 # PUBG 武器库存与音频识别联调 V2.0
 
-Vue 页面通过 FastAPI 提供玩家登录、自己的武器库存管理、MP3 上传和模拟识别。`app.py` 仍可独立启动 Streamlit。模拟识别固定返回标签 `m4`，并从课程武器表查到 M416，置信度为 `null`。
+Vue 页面通过 FastAPI 提供玩家登录、自己的武器库存管理、MP3 上传、模拟识别和正式预测。`app.py` 也可独立启动 Streamlit。模拟识别固定返回标签 `m4`，并从课程武器表查到 M416，置信度为 `null`。
 
 第一次接触这个项目，从 [01 入门指南](doc/01-入门指南.md) 开始。先跑通一次模拟，再按 A、B、C 的分工做自己的第一步。
 
@@ -12,8 +12,8 @@ flowchart LR
     API --> Mock[已有模拟预测]
     Streamlit[Streamlit 联调入口] --> Catalog
     Streamlit --> Mock
-    Streamlit -. 待接入 .-> Algorithms[B 的音频函数与 C 的预测函数]
-    API -. 待接入 .-> Algorithms
+    Streamlit --> Algorithms[B 的音频函数与 C 的预测函数]
+    API --> Algorithms
 ```
 
 ## 项目目录
@@ -28,12 +28,12 @@ flowchart LR
 | `app.py`、`weapon_manager.py` | Streamlit 联调入口、武器目录及玩家、库存、历史的 Python 接口 |
 | `audio_features.py`、`train.py`、`predict.py` | B 的绘图和特征接口、C 的训练和预测接口 |
 | `config/label_map.json`、`data/` | 标签映射、课程 Excel、两份课程 CSV 和原始录音目录 |
-| `models/`、`outputs/figures/` | 正式模型及元数据、评估插图 |
+| `models/`、`outputs/formal/` | 本地模型部署目录、交付的正式模型对与评估结果 |
 | `tests/`、`TODO.md` | 原有接口检查、V2 HTTP 联调检查和项目待办 |
 
 ## 日常启动
 
-依赖装好后，打开两个 PowerShell 终端，分别进入对应目录。后端终端使用已装依赖的 Conda 环境，本机为 `audio_env`。
+依赖装好后，打开两个 PowerShell 终端，分别进入对应目录。后端终端先激活 `pubg-team` 环境。
 
 **后端终端（`backend/`）**
 
@@ -66,17 +66,29 @@ npm.cmd run dev
 
 ## 首次安装
 
-首次使用或依赖变更时，在项目根目录执行以下命令。使用已有的 Python 3.11 Conda 环境。前端支持 Node.js 20.19 及以上的 20.x、22.13 及以上的 22.x，或 24 及以上版本。
+首次使用时，在项目根目录执行以下命令。`environment.yml` 指定 Python 3.12.7，并通过 `requirements.txt` 安装正式模型的核心依赖。前端支持 Node.js 20.19 及以上的 20.x、22.13 及以上的 22.x，或 24 及以上版本。
 
 ```powershell
-conda activate audio_env
-python -m pip install -r requirements.txt
+conda env create -f environment.yml
+conda activate pubg-team
 npm.cmd --prefix frontend ci
 ```
 
+已有 `pubg-team` 环境时，依赖变更后执行 `conda env update -f environment.yml`，然后重新激活环境。
+
+## 部署正式模型
+
+安装环境后，在项目根目录将交付的模型和元数据成对复制到 `models/`。
+
+```powershell
+Copy-Item -LiteralPath 'outputs/formal/models/best_model.joblib', 'outputs/formal/models/feature_columns.json' -Destination 'models/'
+```
+
+启动服务后，`GET /api/v2/status` 中的 `capabilities.prediction` 应为 `available`。在 Vue 上传有效 MP3 并运行正式预测，成功时接口返回 `200`。缺少任一模型文件时返回 `501`。[模型交接与核验](C_HANDOFF.md)
+
 ## Streamlit 独立联调
 
-在项目根目录运行以下命令，然后在页面选择“模拟联调”。
+在项目根目录运行以下命令。部署模型后，可在页面选择“正式预测”并上传 MP3，也可选择“模拟联调”。
 
 ```powershell
 python -m streamlit run app.py
@@ -96,7 +108,7 @@ python -m streamlit run app.py
 
 - A 负责 Vue、FastAPI、信息管理和联调。上传 MP3 后点“查看波形与频谱”，Vue 显示两张 ECharts 图。Streamlit 使用 `plot_audio()` 展示 Matplotlib 图。
 - 玩家可创建账号、登录、退出并切换账号，在自己的库存中添加武器、更新弹药数、移除和查看持有列表。零发弹药表示仍持有该武器。
-- B 的绘图与特征提取、C 的训练与正式预测仍按原约定交接。正式预测、武器目录写入与历史接口显示待接入提示。
+- B 的绘图和特征提取已接入。正式预测使用本地部署的模型对。武器目录写入与历史接口仍待接入。
 - 上传文件位于 FastAPI 单进程的临时目录。正常停服会清理该批文件，重启后需重新上传。模拟结果不会写入库存或历史。
 
 ## 课程数据与交接产物
@@ -105,12 +117,12 @@ python -m streamlit run app.py
 
 课程演示可以先把少量老师提供的测试 MP3 集中到本地文件夹，在现有页面点“选择 MP3 文件”上传。[音频演示方案](doc/02-INTERFACE.md#课程演示的音频选择)
 
-C 将 `best_model.joblib` 与 `feature_columns.json` 一同放入 `models/`，评估插图放入 `outputs/figures/`。`data/state.json` 保存本地玩家、库存和密码摘要。
+正式模型对位于 `outputs/formal/models/`，评估插图位于 `outputs/formal/figures/`。`data/state.json` 保存本地玩家、库存和密码摘要。
 
 ## 联调验证
 
 ```powershell
-python -m pip install httpx ruff
+python -m pip install ruff
 python -m unittest discover -s tests -p '*_checks.py' -v
 python -m ruff check backend weapon_manager.py tests/api_checks.py
 python -m ruff format --check backend weapon_manager.py tests/api_checks.py
@@ -127,4 +139,4 @@ npm.cmd --prefix frontend run build
 | Vue 浏览器联调 | Playwright 验证账号与库存、模拟识别查库存，以及上传 MP3 后绘制波形和频谱。 |
 | Streamlit 独立联调 | 模拟识别仍显示 `m4` 和 M416。 |
 
-上传及网页图表可用一段有效 MP3 验证。正式识别留待 C 交付后验收。
+部署正式模型后，可以用同一段有效 MP3 验证上传、网页图表和正式识别。

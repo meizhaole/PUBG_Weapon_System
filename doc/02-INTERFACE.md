@@ -18,14 +18,14 @@ flowchart LR
     API --> Mock["mock_prediction() · 固定模拟结果"]
     Streamlit["独立 Streamlit 工具"] --> A
     Streamlit --> Mock
-    Streamlit -. 绘图 .-> Plot["B · plot_audio()"]
-    API -. 特征分析 .-> Extract["B · extract_features()"]
-    API -. 正式预测 .-> C["C · predict_mp3()"]
-    Streamlit -. 正式预测 .-> C
-    C -. 单条特征 .-> Extract
+    Streamlit -->|绘图| Plot["B · plot_audio()"]
+    API -->|特征分析| Extract["B · extract_features()"]
+    API -->|正式预测| C["C · predict_mp3()"]
+    Streamlit -->|正式预测| C
+    C -->|单条特征| Extract
 ~~~
 
-虚线表示待接入的正式处理。Vue 可验证玩家登录、库存增改删、网页上传、模拟识别和 Excel 查库。启动步骤见 [README.md](../README.md)。
+Vue 可验证玩家登录、库存增改删、网页上传、音频分析和 Excel 查库。部署模型后，Vue 和 Streamlit 均可运行正式预测。启动步骤见 [README.md](../README.md)。
 
 ## 2. 音频路径交接
 
@@ -104,9 +104,9 @@ def mock_prediction() -> PredictionResult:
 ~~~
 
 - C 可以用课程训练 CSV 拟合基线，用课程测试 CSV 做最终评估。部署模型使用 B 正式特征流程生成的训练输入。保留课程 `weapon` 列的全部 38 类标签，用已约定的声学列作为模型输入。文件名、距离 `distance_m` 和 `distance_label`、方向 `direction`、样本编号用于追溯或评估分析。
-- C 成对交付 `models/best_model.joblib` 和 `models/feature_columns.json`。模型包含预处理和分类器。元数据至少含 `model_name`、`feature_set` 和有序 `feature_columns`。C 同步交付评估结果和依赖版本，图表放在 `outputs/figures/`。
+- C 在 `outputs/formal/models/` 成对交付模型与元数据，部署时复制到项目根目录的 `models/`。模型包含预处理和分类器。元数据至少含 `model_name`、`feature_set` 和有序 `feature_columns`。C 同步交付评估结果和依赖版本，正式评估图表位于 `outputs/formal/figures/`。
 - `predict_mp3()` 按元数据调用 B，按有序列名组装单条输入。文件、解码、模型和特征错误通过失败的 `PredictionResult` 返回，缺列或非有限特征值也按失败处理。A 展示错误并跳过库存查询和历史写入。
-- `mock_prediction()` 已可独立联调，固定返回 `m4`，模型名为 `mock`，置信度为 `None`。正式训练和预测当前待实现。字段定义见 [04-DATA_SCHEMA.md](04-DATA_SCHEMA.md#predictionresult)。
+- `mock_prediction()` 已可独立联调，固定返回 `m4`，模型名为 `mock`，置信度为 `None`。正式预测使用成对部署的模型文件。字段定义见 [04-DATA_SCHEMA.md](04-DATA_SCHEMA.md#predictionresult)。
 
 ## 5. A 的 Python 接口
 
@@ -125,7 +125,7 @@ def mock_prediction() -> PredictionResult:
 | `add_history(player_id: str, audio_file: str, dataset_label: str) -> HistoryRecord` | 历史写入待接入，由 A 分配编号、记录时间并查询武器编号。 |
 | `get_history(player_id: str) -> list[HistoryRecord]` | 历史查询待接入。 |
 
-课堂演示使用玩家编号和演示密码，后端校验通过后可读写该玩家的库存。新玩家通过创建流程获得编号。正式预测和历史待接入，接入后由 A 将成功结果记入当前玩家的历史。[玩家登录](03-API.md#玩家登录)
+课堂演示使用玩家编号和演示密码，后端校验通过后可读写该玩家的库存。新玩家通过创建流程获得编号。历史待接入，接入后由 A 将正式预测结果记入当前玩家的历史。[玩家登录](03-API.md#玩家登录)
 
 老师的作业第 2 页要求玩家可以创建、选择和切换，从武器库增删持有项，记录剩余弹药并在重启后恢复。第 4 页要求识别结果与当前玩家的库存匹配。课堂验收可使用预配与空库存账号，分别验证持有与未持有。[演示账号与库存](03-API.md#演示账号与库存)
 
@@ -139,11 +139,11 @@ A、B、C 先核对标签映射，随后按分工交付。需要调整签名、�
 | B 特征交接 | 同一个 MP3 的批量和单条特征列一致，数值落在 B、C 约定的误差内，Streamlit 可显示两张 Matplotlib 图。 |
 | C 模型交接 | 同一个 MP3 的单条接口和训练流水线推理标签一致，特征集合、列名和顺序与元数据相符。 |
 | A 玩家与库存 | 正确的编号和密码可登录。新增玩家编号唯一，切换玩家后只展示其库存。验证添加、更新、移除、零弹药和进程重启。 |
-| A 识别与历史 | 模拟识别可查看当前玩家的持有情况。正式识别接入后验证库外标签和 `nogun`，同一文件两次成功识别使用独立历史编号。 |
+| A 识别与历史 | 模拟识别可查看当前玩家的持有情况。正式识别可验证库外标签和 `nogun`。历史接入后，同一文件两次成功识别使用独立历史编号。 |
 | 异常与恢复 | 无效账号、损坏 MP3、缺模型或识别失败有明确提示。模拟与失败操作均不写入识别历史。 |
 
 ## 7. V2.0 变更
 
 - 新增 Vue 联调页面和 FastAPI HTTP 接口，Streamlit 仍可独立启动。
 - HTTP 契约、数据结构与协作函数分别维护。本版本新增上传编号 `audio_id`，原有编号、标签、数据路径和 B、C 函数签名沿用 V0.6 约定。
-- 系统状态、上传、模拟预测、ECharts 序列、读武器目录、玩家登录与库存可用。正式预测、音频特征、写武器目录和历史待接入。
+- 系统状态、上传、模拟预测、音频特征、ECharts 序列、读武器目录、玩家登录与库存可用。正式预测依赖已部署的模型。武器目录写入和历史待接入。

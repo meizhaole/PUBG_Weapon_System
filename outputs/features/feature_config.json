@@ -1,0 +1,6 @@
+{
+  "feature_set": "basic_mfcc",
+  "extractor_sha256": "e43b9ad0fb3f89de9a6fd3167ccae9c1cb69b88ff02583a0ac111b5764e4f252",
+  "train_sha256": "43e29b5f5e1d18552b1e4df7c19818ccfda531c405058ba42e43e58ecfa30210",
+  "test_sha256": "529f428c6416f5a86df79c1aea7984022c1e43de1ea4c486df189cc782d247c3"
+}
