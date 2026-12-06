@@ -17,8 +17,7 @@ pillow==13.0.0
 tqdm
 seaborn
 
-# 界面与 Excel 读取
-streamlit==1.68.0
+# Excel 读取
 openpyxl==3.1.5
 
 # FastAPI 接口
