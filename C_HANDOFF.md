@@ -10,6 +10,8 @@
 
 ## 正式训练与部署
 
+交付的正式模型已训练完成。按照 [首次安装](README.md#首次安装) 准备环境，再将 `outputs/formal/models/` 中的 `best_model.joblib` 和 `feature_columns.json` [成对复制](README.md#部署正式模型)到项目根目录的 `models/`。仅部署时可直接使用这两个产物。
+
 把课程录音放在 `data/gun_sound_v2/gun_sound_train/` 和 `data/gun_sound_v2/gun_sound_test/`。目录在别处时，给批量命令指定 `--audio-root`。从项目根目录执行：
 
 ```powershell
@@ -21,24 +23,24 @@ python train.py --train outputs/features/train_basic_mfcc.csv --test outputs/fea
 
 省略训练命令的 `--feature-set` 会比较表中完整的特征组，也可指定 `basic` 或 `basic_mfcc`。若两张表已有可靠的录音来源组，追加 `--group-column source_group`，脚本会拒绝跨集合重复组并按组交叉验证。Python 调用 `train(feature_set="basic")` 会跑课程 CSV 基线。
 
-将 `outputs/formal/models/` 中的 `best_model.joblib` 和 `feature_columns.json` 成对复制到项目 `models/`。部署前用同一个 MP3 核对批量特征、单条特征和流水线结果。正式预测可用时，网页继续通过原有上传和识别入口返回结果。
+重新训练后，成对部署新产物，并用同一个 MP3 核对批量特征、单条特征和流水线结果。
 
 ## 正式预测
 
-`predict_mp3(path) -> PredictionResult` 保留五个字段、原始标签和独立的 `mock_prediction()`。预测前检查模型摘要、提取器版本及有序特征列，置信度取预测类别的概率。缺少任一模型文件时，HTTP 接口返回固定的 `501` 提示。模型文件或提取版本不匹配时应重新导出配套模型。
+`predict_mp3(path) -> PredictionResult` 保留五个字段、原始标签和独立的 `mock_prediction()`。预测前检查模型摘要、提取器版本及有序特征列，置信度取预测类别的概率。部署配套模型后，预测成功时 HTTP 接口返回 `200`。缺少任一模型文件时返回 `501`，模型文件或提取版本不匹配时返回 `422`，应部署配套产物。
 
 `nogun` 由页面按现有规则展示。提取器版本仅跟踪音频解码和特征计算，绘图变动不影响已部署模型的校验。
 
 ## 环境与检查
 
-共享环境使用 Python 3.11。已提交课程基线的版本记录在该模型的元数据中。用当前环境部署正式模型前，应从正式特征重新训练并验证。joblib 和 threadpoolctl 由 scikit-learn 的依赖安装。
+共享环境使用 `environment.yml` 指定的 Python 3.12.7。`requirements.txt` 固定正式模型的核心训练、提取和预测依赖。部署交付的模型对后，使用指定 MP3 验证批量和单条特征及预测结果。课程基线的依赖版本记录在该模型的元数据中。
 
 ```powershell
 python -m unittest discover -s tests -p '*checks.py' -v
 ```
 
-骨架测试继续验证模拟、B 的图形与基础特征接口、标签映射；C 测试用特征替身验证契约与失败分支，不把替身测试当作音频算法准确率。最终需 B 的真实特征和 A 的页面完成 INTERFACE.md 第 7 节联调。完整 MFCC 实验报告仍保留在相邻 C 独立交付目录，仅对该版本提取器成立。
+接口测试覆盖模拟、B 的图形与基础特征接口、标签映射，以及 C 的预测契约和失败分支。用真实 MP3 进行页面验收时，上传指定样本并核对原始标签。完整 MFCC 实验和样本结果见 [正式模型交接结果](正式模型交接结果.md)。
 
-## PR 基线产物范围
+## 课程基线产物范围
 
-本 PR 的 outputs/course_baseline/models 只包含课程 CSV 基线，不是可部署的音频模型；source=course_csv 会被正式预测拒绝。版本信息记录于同目录模型元数据，实验在 Python 3.12 上运行。基线 PNG 在 outputs/course_baseline/figures。本 PR 不包含原始数据、虚拟环境、旧独立目录或 A/B 源码。
+`outputs/course_baseline/models/` 保存课程 CSV 基线，正式预测会拒绝 `source=course_csv` 的产物。基线版本信息记录在同目录的模型元数据中，图表位于 `outputs/course_baseline/figures/`。
