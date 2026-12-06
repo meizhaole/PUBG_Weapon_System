@@ -6,15 +6,15 @@ from tempfile import TemporaryDirectory
 import streamlit as st
 
 from audio_features import plot_audio
+from backend.weapon_manager import WeaponManager
 from predict import PredictionResult, mock_prediction, predict_mp3
-from weapon_manager import WeaponManager
 
 
 def emit_debug(message: str) -> None:
     st.session_state.debug_messages.append(message)
 
 
-def show_prediction(result: PredictionResult, manager: WeaponManager) -> None:
+def show_prediction(result: PredictionResult) -> None:
     if not result["ok"]:
         st.error(result["error"])
         emit_debug("预测接口返回失败")
@@ -33,7 +33,7 @@ def show_prediction(result: PredictionResult, manager: WeaponManager) -> None:
     if label == "nogun":
         st.info("未识别到枪声。")
     else:
-        weapon = manager.get_weapon_by_label(label)
+        weapon = WeaponManager().get_weapon_by_label(label)
         st.write(weapon.weapon_name if weapon else "武器库暂无资料。")
     emit_debug(f"收到 {result['model_name']} 的预测结果")
 
@@ -60,21 +60,20 @@ def main() -> None:
     st.title("音频识别三人联调")
     st.session_state.setdefault("debug_messages", [])
     st.session_state.debug_messages.clear()
-    manager = WeaponManager()
-
     mode = st.radio("运行方式", ["模拟联调", "正式预测"], horizontal=True)
     if mode == "模拟联调":
         if st.button("运行模拟识别"):
-            show_prediction(mock_prediction(), manager)
+            show_prediction(mock_prediction())
     else:
         uploaded = st.file_uploader("选择 MP3 文件", type=["mp3"])
         if uploaded is not None and st.button("运行正式预测"):
-            st.audio(uploaded.getvalue(), format="audio/mpeg")
+            audio_data = uploaded.getvalue()
+            st.audio(audio_data, format="audio/mpeg")
             with TemporaryDirectory() as directory:
                 audio_path = Path(directory) / "uploaded.mp3"
-                audio_path.write_bytes(uploaded.getvalue())
+                audio_path.write_bytes(audio_data)
                 show_audio_plots(str(audio_path))
-                show_prediction(predict_mp3(str(audio_path)), manager)
+                show_prediction(predict_mp3(str(audio_path)))
 
     with st.sidebar.expander("调试记录"):
         for message in st.session_state.debug_messages:

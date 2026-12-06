@@ -6,9 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi import Path as PathParam
 
-from weapon_manager import PLAYER_ID_PATTERN, Player
-
-from .errors import ApiError
+from .errors import NOT_IMPLEMENTED, ApiError
 from .schemas import (
     ErrorResponse,
     Inventory,
@@ -18,6 +16,7 @@ from .schemas import (
     PlayerData,
     Success,
 )
+from .weapon_manager import PLAYER_ID_PATTERN, Player
 
 SESSION_COOKIE = "pubg_session"
 API_PREFIX = "/api/v2"
@@ -25,7 +24,7 @@ AUTH_ERRORS = {401: {"model": ErrorResponse}}
 OWNER_ERRORS = {**AUTH_ERRORS, 403: {"model": ErrorResponse}}
 INVENTORY_ERRORS = {**OWNER_ERRORS, 404: {"model": ErrorResponse}}
 
-router = APIRouter(prefix=API_PREFIX, responses={422: {"model": ErrorResponse}})
+router = APIRouter()
 PlayerId = Annotated[str, PathParam(pattern=PLAYER_ID_PATTERN)]
 
 
@@ -94,6 +93,11 @@ def logout(request: Request, response: Response) -> Success[None]:
     return Success(data=None)
 
 
+@router.get("/players", status_code=501, responses=NOT_IMPLEMENTED)
+def players() -> None:
+    raise ApiError(501, "NOT_IMPLEMENTED", "玩家列表尚未接入。")
+
+
 @router.post("/players", status_code=201, responses={409: {"model": ErrorResponse}})
 def create_player(request: Request, body: PlayerCreateRequest) -> Success[PlayerData]:
     try:
@@ -123,8 +127,7 @@ def set_inventory(
     body: InventoryRequest,
 ) -> Success[Inventory]:
     manager = request.app.state.weapon_manager
-    manager.set_inventory(player.player_id, weapon_id, body.ammo)
-    return Success(data=manager.get_inventory(player.player_id))
+    return Success(data=manager.set_inventory(player.player_id, weapon_id, body.ammo))
 
 
 @router.delete("/players/{player_id}/inventory/{weapon_id}", responses=OWNER_ERRORS)
@@ -132,5 +135,9 @@ def remove_inventory(
     request: Request, player: OwnedPlayer, weapon_id: int
 ) -> Success[Inventory]:
     manager = request.app.state.weapon_manager
-    manager.remove_inventory(player.player_id, weapon_id)
-    return Success(data=manager.get_inventory(player.player_id))
+    return Success(data=manager.remove_inventory(player.player_id, weapon_id))
+
+
+@router.get("/players/{player_id}/history", status_code=501, responses=NOT_IMPLEMENTED)
+def get_history(player_id: PlayerId) -> None:
+    raise ApiError(501, "NOT_IMPLEMENTED", "历史记录尚未接入。")

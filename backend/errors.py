@@ -9,6 +9,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .schemas import ErrorInfo, ErrorResponse, FieldError
 
+NOT_IMPLEMENTED = {501: {"model": ErrorResponse, "description": "功能待接入"}}
+
 
 class ApiError(HTTPException):
     def __init__(self, status_code: int, code: str, message: str) -> None:
