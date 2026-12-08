@@ -3,7 +3,7 @@ import { ElAlert, ElButton, ElOption, ElSelect } from 'element-plus';
 import 'element-plus/es/components/option/style/css';
 import 'element-plus/es/components/select/style/css';
 import { computed, defineAsyncComponent, ref, shallowRef, watch } from 'vue';
-import { api } from './api';
+import { api, ApiError } from './api';
 import type {
   AudioCharts,
   AudioFeatures,
@@ -81,10 +81,22 @@ function predictAudio() {
   const audioId = upload.data?.audio_id;
   const session = props.session;
   if (audioId) {
-    void runPrediction(
-      () => session.predict(() => api.prediction({ audio_id: audioId }), true),
-      session.isCurrent,
-    );
+    void runPrediction(async () => {
+      try {
+        return await session.predict(
+          () => api.prediction({ audio_id: audioId }),
+          true,
+        );
+      } catch (cause) {
+        if (cause instanceof ApiError && cause.status === 501) {
+          throw new Error(
+            '正式模型尚未部署，请将模型文件和特征元数据成对放入 models/。',
+            { cause },
+          );
+        }
+        throw cause;
+      }
+    }, session.isCurrent);
   }
 }
 
@@ -194,7 +206,8 @@ function loadCharts() {
         />
         <template v-if="features.data">
           <p>
-            特征集合 <code>{{ features.data.feature_set }}</code>
+            特征集合 <code>{{ features.data.feature_set }}</code> ·
+            {{ Object.keys(features.data.features).length }} 维
           </p>
           <dl class="feature-list">
             <div v-for="(value, key) in features.data.features" :key="key">
