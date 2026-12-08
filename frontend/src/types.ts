@@ -87,7 +87,8 @@ export type WeaponPatch = Partial<Omit<Weapon, 'weapon_id'>>;
 export type WeaponCreate = Pick<Weapon, 'weapon_id' | 'weapon_name'> &
   WeaponPatch;
 
-export type WeaponSortField = 'weapon_id' | 'weapon_name' | 'damage';
+export type WeaponSortField =
+  'weapon_id' | 'weapon_name' | 'damage' | 'fire_rate';
 
 export interface WeaponSortOptions {
   sort_by?: WeaponSortField;

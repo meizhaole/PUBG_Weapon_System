@@ -95,13 +95,28 @@ class CatalogChecks(unittest.TestCase):
         self.assertEqual(manager.get_weapon(7).weapon_name, "Existing")
         self.assertEqual(self.state_path.read_bytes(), disk_before)
 
-    def test_sort_by_id_name_and_damage_preserves_ties_and_nulls(self):
+    def test_catalog_sorting_preserves_ties_and_nulls(self):
         self.write_state(
             {
                 "weapons": {
-                    "12": {"weapon_id": 12, "weapon_name": "Alpha", "damage": 20},
-                    "8": {"weapon_id": 8, "weapon_name": "alpha", "damage": 20},
-                    "7": {"weapon_id": 7, "weapon_name": "Banana", "damage": 0},
+                    "12": {
+                        "weapon_id": 12,
+                        "weapon_name": "Alpha",
+                        "damage": 20,
+                        "fire_rate": 7.5,
+                    },
+                    "8": {
+                        "weapon_id": 8,
+                        "weapon_name": "alpha",
+                        "damage": 20,
+                        "fire_rate": 7.5,
+                    },
+                    "7": {
+                        "weapon_id": 7,
+                        "weapon_name": "Banana",
+                        "damage": 0,
+                        "fire_rate": 0,
+                    },
                     "10": {"weapon_id": 10, "weapon_name": "Cherry"},
                     "9": {"weapon_id": 9, "weapon_name": "Zebra", "damage": None},
                 }
@@ -112,6 +127,7 @@ class CatalogChecks(unittest.TestCase):
             ("weapon_id", [7, 8, 9, 10, 12], [12, 10, 9, 8, 7]),
             ("weapon_name", [8, 12, 7, 10, 9], [9, 10, 7, 8, 12]),
             ("damage", [7, 8, 12, 9, 10], [8, 12, 7, 9, 10]),
+            ("fire_rate", [7, 8, 12, 9, 10], [8, 12, 7, 9, 10]),
         ):
             for reverse, expected in ((False, ascending), (True, descending)):
                 with self.subTest(field=field, descending=reverse):

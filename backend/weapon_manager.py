@@ -17,7 +17,7 @@ from openpyxl import load_workbook
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
 PLAYER_ID_PATTERN = r"^2026[0-9]{4}$"
-WeaponSortField = Literal["weapon_id", "weapon_name", "damage"]
+WeaponSortField = Literal["weapon_id", "weapon_name", "damage", "fire_rate"]
 COURSE_CATEGORIES = {
     (1, "M249"): "轻机枪",
     (2, "M416"): "突击步枪",
@@ -146,7 +146,7 @@ class WeaponManager:
         sort_by: WeaponSortField = "weapon_id",
         descending: bool = False,
     ) -> list[Weapon]:
-        """返回目录快照；并列按编号升序，伤害空值始终排在最后。"""
+        """返回排序后的目录快照，并列按编号升序，数值空项最后。"""
         with self._lock:
             weapons = [replace(self._weapons[key]) for key in sorted(self._weapons)]
         if sort_by == "weapon_id":
@@ -157,15 +157,14 @@ class WeaponManager:
                 key=lambda weapon: weapon.weapon_name.casefold(),
                 reverse=descending,
             )
-        if sort_by == "damage":
+        if sort_by in ("damage", "fire_rate"):
             direction = -1 if descending else 1
-            return sorted(
-                weapons,
-                key=lambda weapon: (
-                    weapon.damage is None,
-                    (weapon.damage or 0) * direction,
-                ),
-            )
+
+            def numeric_key(weapon: Weapon) -> tuple[bool, int | float]:
+                value = weapon.damage if sort_by == "damage" else weapon.fire_rate
+                return value is None, (value or 0) * direction
+
+            return sorted(weapons, key=numeric_key)
         raise ValueError(f"不支持的武器排序字段：{sort_by}")
 
     def get_weapon(self, weapon_id: int) -> Weapon | None:
