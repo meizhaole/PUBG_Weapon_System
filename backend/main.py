@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from os import getenv
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import UUID
@@ -25,6 +26,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     manager.initialize_data()
     app.state.weapon_manager = manager
     app.state.sessions = {}
+    configured_ids = getenv("PUBG_CATALOG_ADMIN_IDS", "").split(",")
+    app.state.catalog_admin_ids = frozenset(
+        player_id
+        for configured_id in configured_ids
+        if (player_id := configured_id.strip())
+        and manager.get_player(player_id) is not None
+    )
     with TemporaryDirectory(prefix="pubg-audio-") as upload_dir:
         app.state.upload_dir = Path(upload_dir)
         audio_index: dict[UUID, str] = {}
@@ -50,10 +58,10 @@ def system_status() -> Success[StatusData]:
                 "audio_features": "available",
                 "audio_charts": "available",
                 "weapon_catalog": "available",
-                "weapon_management": "pending",
+                "weapon_management": "available",
                 "players": "available",
                 "inventory": "available",
-                "history": "pending",
+                "history": "available",
             },
         )
     )

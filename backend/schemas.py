@@ -1,9 +1,10 @@
 """HTTP 请求和响应模型。"""
 
-from typing import Annotated, Generic, Literal, TypeVar
+from typing import Annotated, Generic, Literal, Self, TypeVar
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic.json_schema import SkipJsonSchema
 
 from audio_features import FeatureSet
 
@@ -63,6 +64,48 @@ class WeaponData(BaseModel):
     damage: int | None
     category: str | None
     fire_rate: float | None
+
+
+WeaponName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+WeaponDamage = Annotated[int, Field(strict=True, ge=0)]
+WeaponFireRate = Annotated[float, Field(strict=True, ge=0, allow_inf_nan=False)]
+
+
+class WeaponCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    weapon_id: Annotated[int, Field(strict=True, gt=0)]
+    weapon_name: WeaponName
+    damage: WeaponDamage | None = None
+    category: str | None = None
+    fire_rate: WeaponFireRate | None = None
+
+
+class WeaponPatchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"minProperties": 1})
+
+    weapon_name: WeaponName | SkipJsonSchema[None] = Field(default_factory=lambda: None)
+    damage: WeaponDamage | None = None
+    category: str | None = None
+    fire_rate: WeaponFireRate | None = None
+
+    @model_validator(mode="after")
+    def validate_changes(self) -> Self:
+        if not self.model_fields_set:
+            raise ValueError("请至少提供一个要修改的武器属性。")
+        if "weapon_name" in self.model_fields_set and self.weapon_name is None:
+            raise ValueError("武器名称不能为空。")
+        return self
+
+
+class HistoryData(BaseModel):
+    history_id: int
+    player_id: str
+    # 旧存档可能只有编号及所属玩家。
+    audio_file: str = ""
+    dataset_label: str = ""
+    weapon_id: int | None = None
+    recognized_at: str = ""
 
 
 Inventory = dict[int, int]

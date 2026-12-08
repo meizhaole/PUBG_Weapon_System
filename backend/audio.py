@@ -11,6 +11,7 @@ from audio_features import extract_features, get_audio_chart_points
 from predict import PREDICTION_PENDING, PredictionResult, mock_prediction, predict_mp3
 
 from .errors import NOT_IMPLEMENTED, ApiError
+from .players import session_player
 from .schemas import (
     AudioUploadData,
     ChartData,
@@ -95,10 +96,14 @@ def predict_mock(request: Request) -> Success[PredictionResponse]:
     return prediction_response(mock_prediction(), request.app.state.weapon_manager)
 
 
-@router.post("/predictions", responses={**MISSING_AUDIO, **NOT_IMPLEMENTED})
+@router.post(
+    "/predictions",
+    responses={**MISSING_AUDIO, **NOT_IMPLEMENTED, 500: {"model": ErrorResponse}},
+)
 def predict_audio(
     request: Request, body: PredictionRequest
 ) -> Success[PredictionResponse]:
+    player = session_player(request)
     path = locate_audio(request, body.audio_id)
     result = predict_mp3(str(path))
 
@@ -106,7 +111,13 @@ def predict_audio(
         if result["error"] == PREDICTION_PENDING:
             raise ApiError(501, "NOT_IMPLEMENTED", PREDICTION_PENDING)
         raise ApiError(422, "PREDICTION_FAILED", result["error"] or "正式预测失败。")
-    return prediction_response(result, request.app.state.weapon_manager)
+    manager = request.app.state.weapon_manager
+    response = prediction_response(result, manager)
+    label = result["label"]
+    if player is not None and label:
+        filename = get_audio_filename(request, body.audio_id)
+        manager.add_history(player.player_id, filename, label)
+    return response
 
 
 @router.post(

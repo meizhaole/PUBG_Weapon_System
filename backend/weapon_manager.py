@@ -17,6 +17,7 @@ from openpyxl import load_workbook
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
 PLAYER_ID_PATTERN = r"^2026[0-9]{4}$"
+WeaponSortField = Literal["weapon_id", "weapon_name", "damage"]
 COURSE_CATEGORIES = {
     (1, "M249"): "轻机枪",
     (2, "M416"): "突击步枪",
@@ -142,7 +143,7 @@ class WeaponManager:
 
     def list_weapons(
         self,
-        sort_by: Literal["weapon_id", "weapon_name", "damage"] = "weapon_id",
+        sort_by: WeaponSortField = "weapon_id",
         descending: bool = False,
     ) -> list[Weapon]:
         """返回目录快照；并列按编号升序，伤害空值始终排在最后。"""
