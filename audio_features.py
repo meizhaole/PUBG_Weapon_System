@@ -254,7 +254,10 @@ def feature_extractor_signature() -> str:
 
 
 if __name__ == "__main__":
-    audio_path = r"D:\PUBG\原始音频文件\gun_sound_test\ak_0m_center_0000.mp3"
+    audio_path = str(
+        Path(__file__).resolve().parent
+        / "data/gun_sound_v2/gun_sound_test/m4_0m_center_0366.mp3"
+    )
     
     from unittest.mock import patch
 
