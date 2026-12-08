@@ -83,6 +83,10 @@ Copy-Item -LiteralPath 'outputs/formal/models/best_model.joblib', 'outputs/forma
 
 启动服务后，`GET /api/v2/status` 中的 `capabilities.prediction` 应为 `available`。在 Vue 上传有效 MP3 并运行正式预测，成功时接口返回 `200`。缺少任一模型文件时返回 `501`。[模型交接与核验](C_HANDOFF.md)
 
+### 页面查看正式评估
+
+“正式模型评估”展示四组 KNN、随机森林与两种特征组合的正式测试集指标。切换实验可查看对应的混淆矩阵，颜色按每种真实类别归一化。Vite 直接读取交付的 [metrics.csv](outputs/formal/metrics.csv) 和 [混淆矩阵](outputs/formal/figures/)，构建后随页面发布。演示模型由训练集交叉验证的 Macro F1 选定，页面表格展示测试集指标。
+
 ## 对接文档与阅读顺序
 
 | 阅读顺序 | 用来解决什么问题 |
@@ -113,6 +117,7 @@ Copy-Item -LiteralPath 'outputs/formal/models/best_model.joblib', 'outputs/forma
 ```powershell
 python -m pip install ruff
 python -m unittest discover -s tests -p '*_checks.py' -v
+python verify_handoff.py
 python -m ruff check backend tests/api_checks.py tests/interface_checks.py
 python -m ruff format --check backend tests/api_checks.py tests/interface_checks.py
 npm.cmd --prefix frontend run lint
@@ -128,4 +133,4 @@ npm.cmd --prefix frontend run build
 | 前端检查 | ESLint、Prettier、TypeScript 和 Vite 构建均通过。 |
 | Vue 浏览器联调 | Playwright CLI 验证账号与库存、真实 MP3 的识别历史、换号后丢弃旧响应，以及目录排序、授权写入和库存冲突。 |
 
-部署正式模型后，可以用同一段有效 MP3 验证上传、网页图表和正式识别。
+部署正式模型后，使用课程测试集 `m4_0m_center_0366.mp3` 验证上传、两张图、10 维基础特征、36 维含 MFCC 特征、正式识别和本人历史。两种特征可在界面切换查看，正式预测始终按模型元数据选取特征。[本轮联调记录](A_TODO.md#正式模型最终联调)
