@@ -1,4 +1,4 @@
-"""玩家登录、创建和当前玩家的库存接口。"""
+"""玩家登录、创建及本人库存与识别历史接口。"""
 
 from secrets import token_urlsafe
 from typing import Annotated
@@ -9,6 +9,7 @@ from fastapi import Path as PathParam
 from .errors import NOT_IMPLEMENTED, ApiError
 from .schemas import (
     ErrorResponse,
+    HistoryData,
     Inventory,
     InventoryRequest,
     LoginRequest,
@@ -28,13 +29,19 @@ router = APIRouter()
 PlayerId = Annotated[str, PathParam(pattern=PLAYER_ID_PATTERN)]
 
 
-def current_player(request: Request) -> Player:
+def session_player(request: Request) -> Player | None:
+    """解析现有会话，允许访客调用的接口可直接使用。"""
     session_id = request.cookies.get(SESSION_COOKIE)
     player_id = request.app.state.sessions.get(session_id)
     if player_id is not None:
-        player = request.app.state.weapon_manager.get_player(player_id)
-        if player is not None:
-            return player
+        return request.app.state.weapon_manager.get_player(player_id)
+    return None
+
+
+def current_player(request: Request) -> Player:
+    player = session_player(request)
+    if player is not None:
+        return player
     raise ApiError(401, "UNAUTHENTICATED", "请先登录玩家账号。")
 
 
@@ -127,7 +134,13 @@ def set_inventory(
     body: InventoryRequest,
 ) -> Success[Inventory]:
     manager = request.app.state.weapon_manager
-    return Success(data=manager.set_inventory(player.player_id, weapon_id, body.ammo))
+    try:
+        inventory = manager.set_inventory(player.player_id, weapon_id, body.ammo)
+    except KeyError as error:
+        if error.args != (weapon_id,):
+            raise
+        raise ApiError(404, "WEAPON_NOT_FOUND", "找不到该武器。") from error
+    return Success(data=inventory)
 
 
 @router.delete("/players/{player_id}/inventory/{weapon_id}", responses=OWNER_ERRORS)
@@ -138,6 +151,7 @@ def remove_inventory(
     return Success(data=manager.remove_inventory(player.player_id, weapon_id))
 
 
-@router.get("/players/{player_id}/history", status_code=501, responses=NOT_IMPLEMENTED)
-def get_history(player_id: PlayerId) -> None:
-    raise ApiError(501, "NOT_IMPLEMENTED", "历史记录尚未接入。")
+@router.get("/players/{player_id}/history", responses=OWNER_ERRORS)
+def get_history(request: Request, player: OwnedPlayer) -> Success[list[HistoryData]]:
+    records = request.app.state.weapon_manager.get_history(player.player_id)
+    return Success(data=[HistoryData.model_validate(record) for record in records])
