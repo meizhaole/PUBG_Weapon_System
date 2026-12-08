@@ -6,11 +6,12 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from hashlib import pbkdf2_hmac
 from hmac import compare_digest
+from math import isfinite
 from pathlib import Path
 from secrets import token_hex
 from tempfile import NamedTemporaryFile
 from threading import RLock
-from typing import TypedDict
+from typing import Literal, TypedDict, Unpack
 
 from openpyxl import load_workbook
 
@@ -24,6 +25,7 @@ COURSE_CATEGORIES = {
     (5, "AKM"): "突击步枪",
     (6, "98K"): "栓动狙击步枪",
 }
+COURSE_WEAPON_IDS = frozenset(weapon_id for weapon_id, _ in COURSE_CATEGORIES)
 DEMO_STOCK = {1: 50, 2: 30, 6: 5}
 DEMO_PASSWORD = "666666"
 
@@ -35,6 +37,33 @@ class Weapon:
     damage: int | None
     category: str | None = None
     fire_rate: float | None = None
+
+
+class _WeaponChanges(TypedDict, total=False):
+    weapon_name: str
+    damage: int | None
+    category: str | None
+    fire_rate: float | None
+
+
+def _validate_weapon(weapon: Weapon) -> None:
+    if type(weapon.weapon_id) is not int or weapon.weapon_id < 1:
+        raise ValueError("武器编号必须是正整数。")
+    if not isinstance(weapon.weapon_name, str) or not weapon.weapon_name.strip():
+        raise ValueError("武器名称不能为空。")
+    if weapon.damage is not None and (
+        type(weapon.damage) is not int or weapon.damage < 0
+    ):
+        raise ValueError("伤害必须是非负整数或空值。")
+    if weapon.category is not None and not isinstance(weapon.category, str):
+        raise ValueError("武器分类必须是字符串或空值。")
+    fire_rate = weapon.fire_rate
+    if fire_rate is not None and (
+        type(fire_rate) not in (int, float)
+        or fire_rate < 0
+        or (isinstance(fire_rate, float) and not isfinite(fire_rate))
+    ):
+        raise ValueError("射速必须是非负有限数值或空值。")
 
 
 @dataclass
@@ -70,7 +99,7 @@ def _make_credential(password: str) -> PlayerCredential:
 
 
 class WeaponManager:
-    """加载课程武器表并提供 A 内部的库存和历史入口。"""
+    """提供 A 内部的武器目录、库存和历史入口。"""
 
     def __init__(self, project_dir: Path = PROJECT_DIR):
         self.label_map: dict[str, int] = json.loads(
@@ -78,34 +107,65 @@ class WeaponManager:
         )
         self._weapons: dict[int, Weapon] = {}
         self.state_path = project_dir / "data" / "state.json"
+        self._catalog_path = project_dir / "data" / "Arms.xlsx"
         self._lock = RLock()
         self._state: dict = {}
         self._players: dict[str, Player] = {}
         self._credentials: dict[str, PlayerCredential] = {}
         self._next_player_seq = 1
-        catalog = project_dir / "data" / "Arms.xlsx"
-        if catalog.is_file():
-            self._load_catalog(catalog)
+        if self.state_path.exists():
+            self.load_data()
+        else:
+            self._weapons = self._load_catalog()
 
-    def _load_catalog(self, path: Path) -> None:
-        workbook = load_workbook(path, read_only=True, data_only=True)
+    def _load_catalog(self) -> dict[int, Weapon]:
+        weapons: dict[int, Weapon] = {}
+        if not self._catalog_path.is_file():
+            return weapons
+        workbook = load_workbook(self._catalog_path, read_only=True, data_only=True)
         try:
-            for weapon_id, name, damage, *_ in workbook.active.iter_rows(
-                min_row=2, values_only=True
+            for weapon_id, name, damage in workbook.active.iter_rows(
+                min_row=2, max_col=3, values_only=True
             ):
                 if (
-                    isinstance(weapon_id, int)
+                    type(weapon_id) is int
+                    and weapon_id > 0
                     and isinstance(name, str)
                     and name.strip()
                 ):
                     category = COURSE_CATEGORIES.get((weapon_id, name))
-                    self._weapons[weapon_id] = Weapon(weapon_id, name, damage, category)
+                    damage = damage if type(damage) is int and damage >= 0 else None
+                    weapons[weapon_id] = Weapon(weapon_id, name, damage, category)
         finally:
             workbook.close()
+        return weapons
 
-    def list_weapons(self) -> list[Weapon]:
+    def list_weapons(
+        self,
+        sort_by: Literal["weapon_id", "weapon_name", "damage"] = "weapon_id",
+        descending: bool = False,
+    ) -> list[Weapon]:
+        """返回目录快照；并列按编号升序，伤害空值始终排在最后。"""
         with self._lock:
-            return [replace(weapon) for weapon in self._weapons.values()]
+            weapons = [replace(self._weapons[key]) for key in sorted(self._weapons)]
+        if sort_by == "weapon_id":
+            return weapons[::-1] if descending else weapons
+        if sort_by == "weapon_name":
+            return sorted(
+                weapons,
+                key=lambda weapon: weapon.weapon_name.casefold(),
+                reverse=descending,
+            )
+        if sort_by == "damage":
+            direction = -1 if descending else 1
+            return sorted(
+                weapons,
+                key=lambda weapon: (
+                    weapon.damage is None,
+                    (weapon.damage or 0) * direction,
+                ),
+            )
+        raise ValueError(f"不支持的武器排序字段：{sort_by}")
 
     def get_weapon(self, weapon_id: int) -> Weapon | None:
         with self._lock:
@@ -113,8 +173,86 @@ class WeaponManager:
             return replace(weapon) if weapon is not None else None
 
     def get_weapon_by_label(self, label: str) -> Weapon | None:
+        """目录项删除后，保留映射并返回 None。"""
         weapon_id = self.label_map.get(label)
         return self.get_weapon(weapon_id) if weapon_id is not None else None
+
+    def add_weapon(self, weapon: Weapon) -> Weapon:
+        weapon = replace(weapon)
+        _validate_weapon(weapon)
+        weapon_id = weapon.weapon_id
+        with self._lock:
+            if (
+                weapon_id in COURSE_WEAPON_IDS
+                or weapon_id in self._weapons
+                or weapon_id in self.label_map.values()
+                or any(
+                    weapon_id in player.inventory for player in self._players.values()
+                )
+                or any(
+                    record.get("weapon_id") == weapon_id
+                    for record in self._state.get("history", [])
+                )
+            ):
+                raise ValueError(f"武器编号 {weapon_id} 已使用或保留。")
+            self._commit_weapons({**self._weapons, weapon_id: weapon})
+            return replace(weapon)
+
+    def update_weapon(
+        self, weapon_id: int, **changes: Unpack[_WeaponChanges]
+    ) -> Weapon:
+        if type(weapon_id) is not int:
+            raise KeyError(weapon_id)
+        with self._lock:
+            weapon = replace(self._weapons[weapon_id], **changes)
+            _validate_weapon(weapon)
+            self._commit_weapons({**self._weapons, weapon_id: weapon})
+            return replace(weapon)
+
+    def delete_weapon(self, weapon_id: int) -> None:
+        if type(weapon_id) is not int:
+            raise KeyError(weapon_id)
+        with self._lock:
+            weapons = self._weapons.copy()
+            del weapons[weapon_id]
+            if any(weapon_id in player.inventory for player in self._players.values()):
+                raise ValueError("仍有玩家持有该武器。")
+            self._commit_weapons(weapons)
+
+    @staticmethod
+    def _restore_weapons(state: dict) -> dict[int, Weapon] | None:
+        records = state.get("weapons")
+        if not isinstance(records, dict):
+            return None
+        if not records and state.get("weapons_initialized") is not True:
+            # 旧版本在缺少 Excel 时也可能写出空目录。
+            return None
+
+        weapons = {}
+        for key, record in records.items():
+            if not isinstance(record, dict):
+                return None
+            try:
+                weapon_id = int(key)
+                stored_id = record.get("weapon_id", weapon_id)
+                if (
+                    str(weapon_id) != key
+                    or type(stored_id) is not int
+                    or stored_id != weapon_id
+                ):
+                    return None
+                weapon = Weapon(
+                    weapon_id,
+                    record.get("weapon_name"),
+                    record.get("damage"),
+                    record.get("category"),
+                    record.get("fire_rate"),
+                )
+                _validate_weapon(weapon)
+            except ValueError:
+                return None
+            weapons[weapon_id] = weapon
+        return weapons
 
     def load_data(self) -> None:
         with self._lock:
@@ -133,6 +271,8 @@ class WeaponManager:
                 for player_id, player in state.get("players", {}).items()
             }
             latest_seq = max((int(player_id[4:]) for player_id in players), default=0)
+            weapons = self._restore_weapons(state)
+            self._weapons = self._load_catalog() if weapons is None else weapons
             self._state = state
             self._players = players
             self._credentials = state.get("player_credentials", {})
@@ -171,6 +311,20 @@ class WeaponManager:
                 self._credentials = credentials
                 self._next_player_seq = 3
 
+    @staticmethod
+    def _player_state(
+        players: dict[str, Player],
+        credentials: dict[str, PlayerCredential],
+        next_player_seq: int,
+    ) -> dict:
+        return {
+            "next_player_seq": next_player_seq,
+            "players": {
+                player_id: asdict(player) for player_id, player in players.items()
+            },
+            "player_credentials": credentials,
+        }
+
     def _commit_players(
         self,
         players: dict[str, Player],
@@ -179,15 +333,11 @@ class WeaponManager:
     ) -> None:
         state = {
             **self._state,
-            "next_player_seq": next_player_seq,
-            "players": {
-                player_id: asdict(player) for player_id, player in players.items()
-            },
-            "player_credentials": credentials,
+            **self._player_state(players, credentials, next_player_seq),
         }
         state.setdefault("next_history_id", 1)
         state.setdefault("history", [])
-        if "weapons" not in state:
+        if "weapons" not in state and self._weapons:
             state["weapons"] = {
                 weapon_id: asdict(weapon) for weapon_id, weapon in self._weapons.items()
             }
@@ -196,6 +346,24 @@ class WeaponManager:
         self._players = players
         self._credentials = credentials
         self._next_player_seq = next_player_seq
+
+    def _commit_weapons(self, weapons: dict[int, Weapon]) -> None:
+        state = {
+            **self._state,
+            "weapons": {
+                weapon_id: asdict(weapon) for weapon_id, weapon in weapons.items()
+            },
+            "weapons_initialized": True,
+        }
+        if self._players and "players" not in state:
+            state.update(
+                self._player_state(
+                    self._players, self._credentials, self._next_player_seq
+                )
+            )
+        self._write_state(state)
+        self._state = state
+        self._weapons = weapons
 
     def _write_state(self, state: dict) -> None:
         self.state_path.parent.mkdir(parents=True, exist_ok=True)
