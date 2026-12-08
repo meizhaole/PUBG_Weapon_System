@@ -84,6 +84,16 @@ export interface Weapon {
 
 export type WeaponPatch = Partial<Omit<Weapon, 'weapon_id'>>;
 
+export type WeaponCreate = Pick<Weapon, 'weapon_id' | 'weapon_name'> &
+  WeaponPatch;
+
+export type WeaponSortField = 'weapon_id' | 'weapon_name' | 'damage';
+
+export interface WeaponSortOptions {
+  sort_by?: WeaponSortField;
+  descending?: boolean;
+}
+
 export type Inventory = Record<string, number>;
 
 export interface InventoryUpdate {

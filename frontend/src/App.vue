@@ -6,11 +6,14 @@ import 'element-plus/es/components/tag/style/css';
 import { computed, onMounted, ref } from 'vue';
 import { api, ApiError } from './api';
 import AudioWorkspace from './AudioWorkspace.vue';
+import HistoryPanel from './HistoryPanel.vue';
 import PlayerAccess from './PlayerAccess.vue';
 import PlayerInventory from './PlayerInventory.vue';
 import PredictionSummary from './PredictionSummary.vue';
+import WeaponCatalog from './WeaponCatalog.vue';
 import type {
   Capability,
+  HistoryRecord,
   Inventory,
   Player,
   PredictionResponse,
@@ -33,9 +36,12 @@ const capabilityLabels: Record<Capability, string> = {
 };
 
 const { state: system, run: runSystem } = useRequestState<SystemStatus>();
-const { state: catalog, run: runCatalog } = useRequestState<Weapon[]>({
-  preserveData: true,
-});
+const catalog = ref<Weapon[] | null>(null);
+const {
+  state: history,
+  run: runHistory,
+  reset: resetHistory,
+} = useRequestState<HistoryRecord[]>({ preserveData: true });
 const {
   state: mock,
   run: runMock,
@@ -48,8 +54,10 @@ const sessionId = ref(0);
 function setPlayer(nextPlayer: Player | null) {
   sessionId.value += 1;
   resetMock();
+  resetHistory();
   player.value = nextPlayer;
   playerNotice.value = '';
+  if (nextPlayer) refreshHistory();
 }
 
 function updateInventory(playerId: string, inventory: Inventory) {
@@ -59,25 +67,44 @@ function updateInventory(playerId: string, inventory: Inventory) {
   }
 }
 
-function expirePlayer(playerId: string) {
-  if (player.value?.player_id === playerId) {
+function expirePlayer(playerId: string, id: number) {
+  if (sessionId.value === id && player.value?.player_id === playerId) {
     setPlayer(null);
     playerNotice.value = '登录已失效，请重新登录。';
   }
 }
 
-async function refreshPlayerInventory(isCurrent: () => boolean) {
+function refreshHistory(id = sessionId.value) {
+  const playerId = player.value?.player_id;
+  if (!playerId) return;
+
+  void runHistory(
+    async () => {
+      try {
+        return await api.history(playerId);
+      } catch (cause) {
+        if (cause instanceof ApiError && cause.status === 401) {
+          expirePlayer(playerId, id);
+        }
+        throw cause;
+      }
+    },
+    () => sessionId.value === id,
+  );
+}
+
+async function refreshPlayerInventory(id: number) {
   const currentPlayer = player.value;
   if (!currentPlayer) return;
 
   try {
     const inventory = await api.inventory(currentPlayer.player_id);
-    if (isCurrent() && player.value === currentPlayer)
+    if (sessionId.value === id && player.value === currentPlayer)
       updateInventory(currentPlayer.player_id, inventory);
   } catch (cause) {
-    if (isCurrent() && player.value === currentPlayer) {
+    if (sessionId.value === id && player.value === currentPlayer) {
       if (cause instanceof ApiError && cause.status === 401) {
-        expirePlayer(currentPlayer.player_id);
+        expirePlayer(currentPlayer.player_id, id);
       } else {
         playerNotice.value = '当前玩家库存刷新失败，页面保留上次读取的库存。';
       }
@@ -90,28 +117,33 @@ const predictionSession = computed(() => {
   const isCurrent = () => sessionId.value === id;
   return {
     isCurrent,
-    async predict(action: () => Promise<PredictionResponse>) {
+    async predict(action: () => Promise<PredictionResponse>, formal: boolean) {
       const result = await action();
-      if (result.weapon && isCurrent()) void refreshPlayerInventory(isCurrent);
+      if (isCurrent() && result.prediction.ok) {
+        if (result.weapon) void refreshPlayerInventory(id);
+        if (formal) refreshHistory(id);
+      }
       return result;
     },
     applyInventory(playerId: string, inventory: Inventory) {
       if (isCurrent()) updateInventory(playerId, inventory);
     },
     expire(playerId: string) {
-      if (isCurrent()) expirePlayer(playerId);
+      expirePlayer(playerId, id);
     },
   };
 });
 
 function predictMock() {
   const session = predictionSession.value;
-  void runMock(() => session.predict(api.mockPrediction), session.isCurrent);
+  void runMock(
+    () => session.predict(api.mockPrediction, false),
+    session.isCurrent,
+  );
 }
 
 onMounted(() => {
   void runSystem(api.status);
-  void runCatalog(api.weapons);
 });
 </script>
 
@@ -136,7 +168,7 @@ onMounted(() => {
       v-if="player"
       :key="sessionId"
       :player="player"
-      :weapons="catalog.data"
+      :weapons="catalog"
       @updated="predictionSession.applyInventory"
       @expired="predictionSession.expire"
     />
@@ -218,47 +250,19 @@ onMounted(() => {
       </section>
     </div>
 
-    <section class="panel catalog" aria-labelledby="catalog-heading">
-      <div class="section-header">
-        <h2 id="catalog-heading">课程武器目录</h2>
-        <ElButton
-          size="small"
-          :loading="catalog.loading"
-          @click="runCatalog(api.weapons)"
-        >
-          刷新目录
-        </ElButton>
-      </div>
-      <ElAlert
-        v-if="catalog.error"
-        :title="catalog.error"
-        type="error"
-        :closable="false"
-        show-icon
-      />
-      <p v-if="catalog.data?.length === 0">武器库暂无资料。</p>
-      <div v-if="catalog.data?.length" class="table-scroll">
-        <table aria-labelledby="catalog-heading">
-          <thead>
-            <tr>
-              <th scope="col">武器 ID</th>
-              <th scope="col">名称</th>
-              <th scope="col">伤害</th>
-              <th scope="col">类别</th>
-              <th scope="col">射速</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="weapon in catalog.data" :key="weapon.weapon_id">
-              <td>{{ weapon.weapon_id }}</td>
-              <th scope="row">{{ weapon.weapon_name }}</th>
-              <td>{{ weapon.damage ?? '未录入' }}</td>
-              <td>{{ weapon.category ?? '未录入' }}</td>
-              <td>{{ weapon.fire_rate ?? '未录入' }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+    <HistoryPanel
+      :signed-in="player !== null"
+      :records="history.data"
+      :weapons="catalog"
+      :loading="history.loading"
+      :error="history.error"
+      @refresh="refreshHistory()"
+    />
+    <WeaponCatalog
+      :player="player"
+      :session-id="sessionId"
+      @loaded="catalog = $event"
+      @expired="expirePlayer"
+    />
   </main>
 </template>

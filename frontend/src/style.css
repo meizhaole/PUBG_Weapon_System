@@ -274,7 +274,8 @@ input[type='file'] {
   height: 220px;
 }
 
-.catalog {
+.catalog,
+.history-panel {
   margin-top: 18px;
 }
 
