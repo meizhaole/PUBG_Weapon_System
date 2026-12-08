@@ -157,6 +157,8 @@ Vue 在登录、恢复会话和本人正式预测成功后查询历史。预测�
 
 特征提取可以省略请求体或传 `{}`，此时选择 `basic`。传入 `feature_set` 时可选 `"basic"` 或 `"basic_mfcc"`。成功响应见 [AudioFeatures](04-DATA_SCHEMA.md#audiofeatures)。
 
+Vue 的特征下拉框只传给特征提取接口，分别返回 10 维和 36 维。正式预测请求继续只传 `audio_id`，由 C 按部署的模型元数据决定模式和有序列。
+
 图表接口返回时域波形和单边幅度频谱，每组最多 4096 点。超出上限时保留首尾和各区间的极值，幅值沿用音频模块的计算口径。坐标定义见 [AudioCharts](04-DATA_SCHEMA.md#audiocharts)。
 
 ## 3. 异常处理
