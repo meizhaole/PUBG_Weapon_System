@@ -227,6 +227,7 @@ function deleteWeapon() {
           <option value="weapon_id">编号</option>
           <option value="weapon_name">名称</option>
           <option value="damage">伤害</option>
+          <option value="fire_rate">射速</option>
         </select>
       </label>
       <label>
@@ -236,8 +237,11 @@ function deleteWeapon() {
           <option :value="true">降序</option>
         </select>
       </label>
-      <p v-if="sortBy === 'damage'" class="inventory-empty">
-        未录入伤害的武器排在末尾。
+      <p
+        v-if="sortBy === 'damage' || sortBy === 'fire_rate'"
+        class="inventory-empty"
+      >
+        未录入{{ sortBy === 'damage' ? '伤害' : '射速' }}的武器排在末尾。
       </p>
     </div>
 

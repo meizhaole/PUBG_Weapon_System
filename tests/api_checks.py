@@ -511,14 +511,19 @@ class ApiTests(unittest.TestCase):
     def test_weapon_sorting_and_validation(self):
         client = self.start_api_client(admin_ids="20260002")
         self.login_player(client, "20260002")
-        for weapon_id, name, damage in (
-            (7, "Alpha", None),
-            (8, "alpha", 5),
-            (9, "Beta", 5),
+        for weapon_id, name, damage, fire_rate in (
+            (7, "Alpha", None, 0),
+            (8, "alpha", 5, 12.5),
+            (9, "Beta", 5, None),
         ):
             response = client.post(
                 "weapons",
-                json={"weapon_id": weapon_id, "weapon_name": name, "damage": damage},
+                json={
+                    "weapon_id": weapon_id,
+                    "weapon_name": name,
+                    "damage": damage,
+                    "fire_rate": fire_rate,
+                },
             )
             self.assertEqual(response.status_code, 201, response.text)
 
@@ -538,6 +543,8 @@ class ApiTests(unittest.TestCase):
             ("weapon_name", False, [6, 5, 7, 8, 4, 9, 3, 1, 2]),
             ("damage", False, [8, 9, 1, 2, 3, 4, 5, 6, 7]),
             ("damage", True, [1, 2, 3, 4, 5, 6, 8, 9, 7]),
+            ("fire_rate", False, [7, 8, 1, 2, 3, 4, 5, 6, 9]),
+            ("fire_rate", True, [8, 7, 1, 2, 3, 4, 5, 6, 9]),
         ):
             with self.subTest(sort_by=sort_by, descending=descending):
                 response = client.get(

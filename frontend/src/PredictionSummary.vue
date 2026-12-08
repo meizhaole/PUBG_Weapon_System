@@ -35,16 +35,30 @@ const ownedAmmo = computed(() => {
             <code>{{ result.prediction.label }}</code>
           </dd>
         </div>
-        <div v-if="result.weapon">
-          <dt>武器 ID</dt>
-          <dd>{{ result.weapon.weapon_id }}</dd>
-        </div>
-        <div v-if="inventory && result.weapon">
-          <dt>当前玩家库存</dt>
-          <dd>
-            {{ ownedAmmo === undefined ? '未持有' : `剩余 ${ownedAmmo} 发` }}
-          </dd>
-        </div>
+        <template v-if="result.weapon">
+          <div>
+            <dt>武器 ID</dt>
+            <dd>{{ result.weapon.weapon_id }}</dd>
+          </div>
+          <div>
+            <dt>类别</dt>
+            <dd>{{ result.weapon.category ?? '未录入' }}</dd>
+          </div>
+          <div>
+            <dt>伤害</dt>
+            <dd>{{ result.weapon.damage ?? '未录入' }}</dd>
+          </div>
+          <div>
+            <dt>射速</dt>
+            <dd>{{ result.weapon.fire_rate ?? '未录入' }}</dd>
+          </div>
+          <div v-if="inventory">
+            <dt>当前玩家库存</dt>
+            <dd>
+              {{ ownedAmmo === undefined ? '未持有' : `剩余 ${ownedAmmo} 发` }}
+            </dd>
+          </div>
+        </template>
         <div v-if="result.prediction.confidence !== null">
           <dt>置信度</dt>
           <dd>{{ result.prediction.confidence }}</dd>
