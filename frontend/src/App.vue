@@ -7,6 +7,7 @@ import { computed, onMounted, ref } from 'vue';
 import { api, ApiError } from './api';
 import AudioWorkspace from './AudioWorkspace.vue';
 import HistoryPanel from './HistoryPanel.vue';
+import ModelEvaluation from './ModelEvaluation.vue';
 import PlayerAccess from './PlayerAccess.vue';
 import PlayerInventory from './PlayerInventory.vue';
 import PredictionSummary from './PredictionSummary.vue';
@@ -264,5 +265,6 @@ onMounted(() => {
       @loaded="catalog = $event"
       @expired="expirePlayer"
     />
+    <ModelEvaluation />
   </main>
 </template>
