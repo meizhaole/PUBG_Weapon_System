@@ -8,11 +8,11 @@ V2.0 统一 Python、HTTP JSON 和前端 TypeScript 的字段结构。课程数�
 
 | 字段 | Python | JSON | 含义 |
 | --- | --- | --- | --- |
-| `weapon_id` | `int` | 整数 | 课程 `data/Arms.xlsx` 的 `Number`，用于查库和关联库存。 |
-| `weapon_name` | `str` | 字符串 | 展示 Excel `Name` 原文。 |
-| `damage` | `int \| None` | 整数或 `null` | Excel `Damage`。 |
-| `category` | `str \| None` | 字符串或 `null` | 项目为六条原始目录记录补充的武器类别。编号和名称均匹配时才使用。 |
-| `fire_rate` | `float \| None` | 数字或 `null` | 射速。课程 Excel 只有 `FiringMode`，当前射速为空。 |
+| `weapon_id` | `int` | 整数 | 课程初始编号来自 `data/Arms.xlsx` 的 `Number`。新增编号在写入时指定，已存条目按固定编号查库和关联库存。 |
+| `weapon_name` | `str` | 字符串 | 初始值来自 Excel `Name`，可更新为非空名称。 |
+| `damage` | `int \| None` | 整数或 `null` | 游戏伤害，初始值来自 Excel `Damage`。 |
+| `category` | `str \| None` | 字符串或 `null` | 项目为六条原始目录记录补充的游戏武器类别，目录管理可更新。 |
+| `fire_rate` | `float \| None` | 数字或 `null` | 游戏射速。课程 Excel 只有 `FiringMode`，导入时为空。 |
 
 课程 Excel 保留原始编号、名称和伤害。下表的类别由项目补充，依据 PUBG 官方武器分类。其他未录入属性保留空值，界面显示“未录入”。[突击步枪](https://pubg.com/en/game-info/weapons/ar)、[狙击步枪](https://pubg.com/en/game-info/weapons/sr)、[M249 的轻机枪分类](https://www.pubg.com/en/news/10874)
 
@@ -25,7 +25,7 @@ V2.0 统一 Python、HTTP JSON 和前端 TypeScript 的字段结构。课程数�
 | 5 | AKM | `ak` | 突击步枪 |
 | 6 | 98K | `kar` | 栓动狙击步枪 |
 
-`config/label_map.json` 中的 `label_map` 是原始标签到整数武器编号的映射，由 A 维护、B 和 C 一起核对。例如 `"m4": 2`；`kar` 使用编号 `6`，展示名称为 `98K`。
+`config/label_map.json` 的根对象映射原始标签到整数武器编号，由 A 维护、B 和 C 一起核对。例如 `"m4": 2`，`kar` 使用编号 `6`，初始展示名称为 `98K`。目录条目删除后保留映射，按该标签查询时返回空值。
 
 ### 课程标签
 
@@ -88,14 +88,14 @@ B 提取特征、C 训练与预测时保留全 38 类，包括 `nogun`。C 通�
 | `player_id` | `str` | 字符串 | 关联玩家的固定编号。 |
 | `audio_file` | `str` | 字符串 | 上传时的原始文件名。 |
 | `dataset_label` | `str` | 字符串 | C 返回的原始预测标签。 |
-| `weapon_id` | `int \| None` | 整数或 `null` | 已查到的武器编号，库外或 `nogun` 为空。 |
+| `weapon_id` | `int \| None` | 整数或 `null` | 识别时查到的武器编号。库外、`nogun` 或对应目录项已删除时为空。已有记录保留原编号。 |
 | `recognized_at` | `str` | 字符串 | 服务端本地时间，格式 `YYYY-MM-DD HH:MM:SS`。 |
 
-成功的正式预测在关联玩家后保存原始标签。重复识别同一个 MP3，每次成功各分配一个 `history_id`。模拟、文件读取失败和预测失败均不产生历史记录。
+正式预测开始时绑定当前会话的玩家身份，成功后为该玩家保存原始标签。重复识别同一个 MP3，每次成功各分配一个 `history_id`。访客、模拟、文件读取失败和预测失败均无个人历史写入。本人历史由新到旧按编号返回。旧记录缺失的 `audio_file`、`dataset_label`、`recognized_at` 用空字符串补齐，缺失的 `weapon_id` 用 `null` 补齐。填充值只用于 HTTP 响应。
 
 ### data/state.json
 
-玩家与库存保存在 `data/state.json`。状态结构保留原有的 `players`、`next_player_seq`、`weapons`、`history` 和 `next_history_id`，新增 `player_credentials`，按玩家编号保存密码盐值 `salt` 和 PBKDF2-SHA256 摘要 `digest`。会话在 FastAPI 进程内维护。首次预配后，重启使用已保存的玩家和库存。
+目录、玩家、库存及历史保存在 `data/state.json`。状态结构包括 `players`、`next_player_seq`、`weapons`、`history` 和 `next_history_id`。`player_credentials` 按玩家编号保存密码盐值 `salt` 和 PBKDF2-SHA256 摘要 `digest`。会话在 FastAPI 进程内维护。已有合法目录优先恢复，缺失、无效或未标识的旧空目录回读 `Arms.xlsx`。目录写入后保存 `weapons_initialized: true`，确保明确保存的空目录重启后仍为空。
 
 下面示例沿用原状态结构，省略凭据摘要。原约定示例中的武器记录可以只存编号和名称，缺失属性按空值处理。
 
@@ -134,7 +134,7 @@ B 提取特征、C 训练与预测时保留全 38 类，包括 `nogun`。C 通�
 | 字段 | JSON | 含义 |
 | --- | --- | --- |
 | `audio_id` | UUID 字符串 | V2.0 新增的临时上传标识，由 FastAPI 生成，限当前进程内使用。 |
-| `filename` | 字符串 | 上传文件名，用于显示及后续的 `audio_file`。 |
+| `filename` | 字符串 | 清理路径后的上传原始文件名，用于显示与历史的 `audio_file`。 |
 | `size_bytes` | 整数 | 实际写入的字节数。 |
 
 上传字段只用于 HTTP 临时文件交接。历史的音频字段继续保存 `audio_file`。
