@@ -6,6 +6,7 @@ import type {
   AudioFeatures,
   AudioUpload,
   FeatureRequest,
+  HistoryRecord,
   Inventory,
   InventoryUpdate,
   Player,
@@ -15,6 +16,9 @@ import type {
   PredictionResponse,
   SystemStatus,
   Weapon,
+  WeaponCreate,
+  WeaponPatch,
+  WeaponSortOptions,
 } from './types';
 
 const apiBase = '/api/v2';
@@ -22,9 +26,12 @@ const apiBase = '/api/v2';
 export class ApiError extends Error {
   readonly status: number;
 
-  constructor(status: number, message: string) {
+  readonly code?: string;
+
+  constructor(status: number, message: string, code?: string) {
     super(`HTTP ${status} · ${message}`);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -43,14 +50,15 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (response.ok && payload && 'data' in payload) {
     return payload.data;
   }
-  const message =
-    payload && 'error' in payload
-      ? payload.error.message
-      : 'API 未返回预期的数据。';
-  throw new ApiError(response.status, message);
+  const error = payload && 'error' in payload ? payload.error : null;
+  throw new ApiError(
+    response.status,
+    error?.message ?? 'API 未返回预期的数据。',
+    error?.code,
+  );
 }
 
-function jsonBody(method: 'POST' | 'PUT', body: object): RequestInit {
+function jsonBody(method: 'POST' | 'PUT' | 'PATCH', body: object): RequestInit {
   return {
     method,
     headers: { 'Content-Type': 'application/json' },
@@ -60,7 +68,18 @@ function jsonBody(method: 'POST' | 'PUT', body: object): RequestInit {
 
 export const api = {
   status: () => request<SystemStatus>('/status'),
-  weapons: () => request<Weapon[]>('/weapons'),
+  weapons({ sort_by: sortBy, descending }: WeaponSortOptions = {}) {
+    const params = new URLSearchParams();
+    if (sortBy !== undefined) params.set('sort_by', sortBy);
+    if (descending !== undefined) params.set('descending', String(descending));
+    return request<Weapon[]>(params.size ? `/weapons?${params}` : '/weapons');
+  },
+  createWeapon: (body: WeaponCreate) =>
+    request<Weapon>('/weapons', jsonBody('POST', body)),
+  updateWeapon: (weaponId: number, body: WeaponPatch) =>
+    request<Weapon>(`/weapons/${weaponId}`, jsonBody('PATCH', body)),
+  deleteWeapon: (weaponId: number) =>
+    request<null>(`/weapons/${weaponId}`, { method: 'DELETE' }),
   currentPlayer: () => request<Player>('/auth/me'),
   login: (body: PlayerLogin) =>
     request<Player>('/auth/login', jsonBody('POST', body)),
@@ -69,6 +88,10 @@ export const api = {
     request<Player>('/players', jsonBody('POST', body)),
   inventory: (playerId: string) =>
     request<Inventory>(`/players/${encodeURIComponent(playerId)}/inventory`),
+  history: (playerId: string) =>
+    request<HistoryRecord[]>(
+      `/players/${encodeURIComponent(playerId)}/history`,
+    ),
   saveInventory: (playerId: string, weaponId: number, body: InventoryUpdate) =>
     request<Inventory>(
       `/players/${encodeURIComponent(playerId)}/inventory/${weaponId}`,

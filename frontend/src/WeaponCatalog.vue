@@ -1,0 +1,464 @@
+<script setup lang="ts">
+import { ElAlert, ElButton, ElDialog } from 'element-plus';
+import 'element-plus/es/components/dialog/style/css';
+import { computed, ref, watch } from 'vue';
+import { api, ApiError } from './api';
+import type { Player, Weapon, WeaponPatch, WeaponSortField } from './types';
+import { useRequestState } from './useRequestState';
+
+const props = defineProps<{ player: Player | null; sessionId: number }>();
+const emit = defineEmits<{
+  loaded: [weapons: Weapon[]];
+  expired: [playerId: string, sessionId: number];
+}>();
+
+const sortBy = ref<WeaponSortField>('weapon_id');
+const descending = ref(false);
+const { state: catalog, run } = useRequestState<Weapon[]>({
+  preserveData: true,
+});
+
+function loadCatalog() {
+  return run(() =>
+    api.weapons({ sort_by: sortBy.value, descending: descending.value }),
+  );
+}
+
+watch([sortBy, descending], loadCatalog, { immediate: true });
+watch(
+  () => catalog.data,
+  (weapons) => {
+    if (weapons) emit('loaded', weapons);
+  },
+);
+
+interface WeaponDraft {
+  original: Weapon | null;
+  weaponId: number | '';
+  name: string;
+  damage: number | '';
+  category: string;
+  fireRate: number | '';
+}
+
+const managing = ref(false);
+const denied = ref('');
+const saving = ref(false);
+const operationError = ref('');
+const feedback = ref('');
+const draft = ref<WeaponDraft | null>(null);
+const deleteTarget = ref<Weapon | null>(null);
+const showManagement = computed(() => !!props.player && !denied.value);
+const maxSafeInteger = Number.MAX_SAFE_INTEGER;
+const writeErrorHints = new Map([
+  ['WEAPON_ID_CONFLICT', '请更换武器编号后重试。'],
+  ['WEAPON_IN_INVENTORY', '请由持有该武器的玩家先从各自库存中移除。'],
+  ['WEAPON_NOT_FOUND', '请关闭弹窗，从刷新后的目录重新选择。'],
+]);
+
+function clearOperation() {
+  draft.value = null;
+  deleteTarget.value = null;
+  operationError.value = '';
+}
+
+function closeOperation() {
+  if (!saving.value) clearOperation();
+}
+
+watch(
+  () => props.sessionId,
+  () => {
+    managing.value = false;
+    denied.value = '';
+    saving.value = false;
+    feedback.value = '';
+    clearOperation();
+  },
+);
+
+function editWeapon(weapon: Weapon | null) {
+  operationError.value = '';
+  feedback.value = '';
+  draft.value = {
+    original: weapon,
+    weaponId: weapon?.weapon_id ?? '',
+    name: weapon?.weapon_name ?? '',
+    damage: weapon?.damage ?? '',
+    category: weapon?.category ?? '',
+    fireRate: weapon?.fire_rate ?? '',
+  };
+}
+
+function confirmDeletion(weapon: Weapon) {
+  operationError.value = '';
+  feedback.value = '';
+  deleteTarget.value = weapon;
+}
+
+async function saveChange(action: () => Promise<unknown>, notice: string) {
+  const { player, sessionId } = props;
+  if (!player || !showManagement.value || saving.value) return;
+  saving.value = true;
+  operationError.value = '';
+  try {
+    await action();
+    if (props.sessionId === sessionId) {
+      clearOperation();
+      feedback.value = notice;
+    }
+    // 目录是公开的，全局写入成功后刷新库存和历史共用的目录数据。
+    void loadCatalog();
+  } catch (cause) {
+    if (props.sessionId !== sessionId) return;
+    if (cause instanceof ApiError && cause.status === 401) {
+      emit('expired', player.player_id, sessionId);
+      return;
+    }
+    if (cause instanceof ApiError && cause.status === 403) {
+      managing.value = false;
+      denied.value = cause.message;
+      clearOperation();
+      return;
+    }
+    operationError.value =
+      cause instanceof Error ? cause.message : '目录操作失败。';
+    if (cause instanceof ApiError) {
+      operationError.value += writeErrorHints.get(cause.code ?? '') ?? '';
+      if (cause.status === 404) void loadCatalog();
+    }
+  } finally {
+    if (props.sessionId === sessionId) saving.value = false;
+  }
+}
+
+function saveWeapon() {
+  const form = draft.value;
+  if (!form) return;
+
+  const { original, weaponId, damage, category, fireRate } = form;
+  const name = form.name.trim();
+  if (!name) {
+    operationError.value = '请输入武器名称。';
+    return;
+  }
+
+  const changes: WeaponPatch = {};
+  if (name !== original?.weapon_name) changes.weapon_name = name;
+  if (damage !== (original?.damage ?? '')) {
+    if (damage !== '' && (!Number.isSafeInteger(damage) || damage < 0)) {
+      operationError.value = '伤害必须是非负整数。';
+      return;
+    }
+    changes.damage = damage === '' ? null : damage;
+  }
+  if (category !== (original?.category ?? ''))
+    changes.category = category || null;
+  if (fireRate !== (original?.fire_rate ?? '')) {
+    if (fireRate !== '' && (!Number.isFinite(fireRate) || fireRate < 0)) {
+      operationError.value = '射速必须是非负有限数值。';
+      return;
+    }
+    changes.fire_rate = fireRate === '' ? null : fireRate;
+  }
+
+  if (original) {
+    if (!Object.keys(changes).length) {
+      operationError.value = '请至少修改一项武器资料。';
+      return;
+    }
+    void saveChange(
+      () => api.updateWeapon(original.weapon_id, changes),
+      `已更新 ${name}。`,
+    );
+  } else if (
+    weaponId === '' ||
+    !Number.isSafeInteger(weaponId) ||
+    weaponId < 1
+  ) {
+    operationError.value = '武器编号必须是正整数。';
+  } else {
+    void saveChange(
+      () =>
+        api.createWeapon({
+          ...changes,
+          weapon_id: weaponId,
+          weapon_name: name,
+        }),
+      `已新增 ${name}。`,
+    );
+  }
+}
+
+function deleteWeapon() {
+  const weapon = deleteTarget.value;
+  if (!weapon) return;
+  void saveChange(
+    () => api.deleteWeapon(weapon.weapon_id),
+    `已删除 ${weapon.weapon_name}。`,
+  );
+}
+</script>
+
+<template>
+  <section class="panel catalog" aria-labelledby="catalog-heading">
+    <div class="section-header">
+      <h2 id="catalog-heading">课程武器目录</h2>
+      <div class="actions">
+        <ElButton size="small" :loading="catalog.loading" @click="loadCatalog">
+          刷新目录
+        </ElButton>
+        <ElButton
+          v-if="showManagement"
+          size="small"
+          :aria-expanded="managing"
+          aria-controls="catalog-management"
+          @click="managing = !managing"
+        >
+          {{ managing ? '退出维护' : '维护目录' }}
+        </ElButton>
+      </div>
+    </div>
+
+    <div class="player-form">
+      <label>
+        排序字段
+        <select v-model="sortBy" class="player-field">
+          <option value="weapon_id">编号</option>
+          <option value="weapon_name">名称</option>
+          <option value="damage">伤害</option>
+        </select>
+      </label>
+      <label>
+        排序方向
+        <select v-model="descending" class="player-field">
+          <option :value="false">升序</option>
+          <option :value="true">降序</option>
+        </select>
+      </label>
+      <p v-if="sortBy === 'damage'" class="inventory-empty">
+        未录入伤害的武器排在末尾。
+      </p>
+    </div>
+
+    <div v-show="managing" id="catalog-management" class="section-header">
+      <p>新增、编辑和删除需要目录管理员授权。</p>
+      <ElButton type="primary" size="small" @click="editWeapon(null)">
+        新增武器
+      </ElButton>
+    </div>
+    <ElAlert
+      v-if="denied"
+      :title="denied"
+      type="warning"
+      :closable="false"
+      show-icon
+    />
+    <ElAlert
+      v-if="catalog.error"
+      :title="catalog.error"
+      type="error"
+      :closable="false"
+      show-icon
+    />
+    <p v-if="feedback" class="inventory-feedback" role="status">
+      {{ feedback }}
+    </p>
+    <p v-if="catalog.loading" class="inventory-empty" role="status">
+      正在读取武器目录…
+    </p>
+    <p v-else-if="catalog.data?.length === 0" class="inventory-empty">
+      武器库暂无资料。
+    </p>
+    <div
+      v-if="catalog.data?.length"
+      class="table-scroll"
+      :aria-busy="catalog.loading"
+    >
+      <table aria-labelledby="catalog-heading">
+        <thead>
+          <tr>
+            <th scope="col">武器 ID</th>
+            <th scope="col">名称</th>
+            <th scope="col">伤害</th>
+            <th scope="col">类别</th>
+            <th scope="col">射速</th>
+            <th v-if="managing" scope="col">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="weapon in catalog.data" :key="weapon.weapon_id">
+            <td>{{ weapon.weapon_id }}</td>
+            <th scope="row">{{ weapon.weapon_name }}</th>
+            <td>{{ weapon.damage ?? '未录入' }}</td>
+            <td>{{ weapon.category ?? '未录入' }}</td>
+            <td>{{ weapon.fire_rate ?? '未录入' }}</td>
+            <td v-if="managing" class="catalog-actions">
+              <template v-if="Number.isSafeInteger(weapon.weapon_id)">
+                <ElButton
+                  text
+                  type="primary"
+                  :aria-label="`编辑 ${weapon.weapon_name}`"
+                  @click="editWeapon(weapon)"
+                >
+                  编辑
+                </ElButton>
+                <ElButton
+                  text
+                  type="danger"
+                  :aria-label="`删除 ${weapon.weapon_name}`"
+                  @click="confirmDeletion(weapon)"
+                >
+                  删除
+                </ElButton>
+              </template>
+              <span v-else class="inventory-empty">编号超出浏览器精确范围</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <ElDialog
+      :model-value="draft !== null || deleteTarget !== null"
+      :title="
+        deleteTarget ? '删除武器' : draft?.original ? '编辑武器' : '新增武器'
+      "
+      width="min(520px, calc(100vw - 32px))"
+      append-to-body
+      :show-close="!saving"
+      :close-on-click-modal="!saving"
+      :close-on-press-escape="!saving"
+      :before-close="closeOperation"
+    >
+      <form v-if="draft" class="catalog-editor" @submit.prevent="saveWeapon">
+        <p class="inventory-empty">
+          {{
+            draft.original
+              ? '武器编号固定，清空选填项可移除该属性。'
+              : '编号 1–6 为课程保留，新增请选择未使用的编号。'
+          }}
+        </p>
+        <div class="player-form">
+          <label>
+            武器编号
+            <input
+              v-model.number="draft.weaponId"
+              class="player-field"
+              name="weapon_id"
+              type="number"
+              min="1"
+              :max="maxSafeInteger"
+              step="1"
+              :disabled="saving"
+              :readonly="!!draft.original"
+              required
+            />
+          </label>
+          <label>
+            武器名称
+            <input
+              v-model="draft.name"
+              class="player-field"
+              name="weapon_name"
+              :disabled="saving"
+              required
+            />
+          </label>
+          <label>
+            伤害（选填）
+            <input
+              v-model.number="draft.damage"
+              class="player-field"
+              name="damage"
+              type="number"
+              min="0"
+              :max="maxSafeInteger"
+              step="1"
+              :disabled="saving"
+            />
+          </label>
+          <label>
+            类别（选填）
+            <input
+              v-model="draft.category"
+              class="player-field"
+              name="category"
+              :disabled="saving"
+            />
+          </label>
+          <label>
+            射速（选填）
+            <input
+              v-model.number="draft.fireRate"
+              class="player-field"
+              name="fire_rate"
+              type="number"
+              min="0"
+              step="any"
+              :disabled="saving"
+            />
+          </label>
+        </div>
+        <ElAlert
+          v-if="operationError"
+          :title="operationError"
+          type="error"
+          :closable="false"
+          show-icon
+        />
+        <div class="actions catalog-dialog-actions">
+          <ElButton :disabled="saving" @click="closeOperation">取消</ElButton>
+          <ElButton native-type="submit" type="primary" :loading="saving"
+            >保存武器</ElButton
+          >
+        </div>
+      </form>
+      <div v-else-if="deleteTarget" class="catalog-editor">
+        <p>
+          确定删除 {{ deleteTarget.weapon_name }}（编号
+          {{ deleteTarget.weapon_id }}）？
+        </p>
+        <p class="inventory-empty">
+          任何玩家的库存仍持有该武器时，服务器会拒绝删除，包括弹药为零的库存项。
+        </p>
+        <ElAlert
+          v-if="operationError"
+          :title="operationError"
+          type="error"
+          :closable="false"
+          show-icon
+        />
+        <div class="actions catalog-dialog-actions">
+          <ElButton :disabled="saving" @click="closeOperation">取消</ElButton>
+          <ElButton type="danger" :loading="saving" @click="deleteWeapon"
+            >确认删除</ElButton
+          >
+        </div>
+      </div>
+    </ElDialog>
+  </section>
+</template>
+
+<style scoped>
+.catalog-actions {
+  white-space: nowrap;
+}
+
+.catalog-editor {
+  display: grid;
+  gap: 16px;
+}
+
+.catalog-editor .player-form label {
+  flex: 1 1 180px;
+}
+
+.catalog-editor .player-field {
+  width: 100%;
+}
+
+.catalog-dialog-actions {
+  justify-content: flex-end;
+}
+</style>

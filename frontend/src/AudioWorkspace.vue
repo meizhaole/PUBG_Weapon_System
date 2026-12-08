@@ -21,6 +21,7 @@ const props = defineProps<{
     isCurrent: () => boolean;
     predict: (
       action: () => Promise<PredictionResponse>,
+      formal: boolean,
     ) => Promise<PredictionResponse>;
   };
 }>();
@@ -81,7 +82,7 @@ function predictAudio() {
   const session = props.session;
   if (audioId) {
     void runPrediction(
-      () => session.predict(() => api.prediction({ audio_id: audioId })),
+      () => session.predict(() => api.prediction({ audio_id: audioId }), true),
       session.isCurrent,
     );
   }
