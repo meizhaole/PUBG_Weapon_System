@@ -13,8 +13,8 @@
 ~~~mermaid
 flowchart LR
     Vue["Vue 联调页面"] --> API["FastAPI 接口层"]
-    API --> A["WeaponManager · 武器目录和玩家库存"]
-    A --> State["data/state.json · 玩家与库存"]
+    API --> A["WeaponManager · 武器目录、玩家库存与历史"]
+    A --> State["data/state.json · 持久化状态"]
     API --> Mock["mock_prediction() · 固定模拟结果"]
     API -->|波形和频谱坐标| Plot["B · get_audio_chart_points()"]
     API -->|特征分析| Extract["B · extract_features()"]
@@ -33,7 +33,7 @@ Vue 通过 FastAPI 验证玩家登录、库存增改删、网页上传、音频�
 | Vue 上传 | FastAPI 临时落盘，通过上传返回的 `audio_id` 查找同一文件并把路径传给 B、C。 | 当前 FastAPI 进程存续期间有效，正常关闭时清理。 |
 | B、C 脚本或批量处理 | 调用方从项目根目录拼接路径，区分 `gun_sound_train/` 和 `gun_sound_test/`。 | 课程录音保存在 `data/gun_sound_v2/`。 |
 
-组内用项目相对路径交接同一段录音，例如 `data/gun_sound_v2/gun_sound_test/kar_0m_center_0552.mp3`。根目录脚本可用 `Path(__file__).resolve().parent` 获取项目位置。页面上传时，A 保留原始文件名用于展示和后续历史写入。
+组内用项目相对路径交接同一段录音，例如 `data/gun_sound_v2/gun_sound_test/kar_0m_center_0552.mp3`。根目录脚本可用 `Path(__file__).resolve().parent` 获取项目位置。上传时，A 在进程内用 `audio_id` 索引清理后的原始文件名，供页面展示与成功识别后写入历史。
 
 ### 课程演示的音频选择
 
@@ -110,20 +110,25 @@ def mock_prediction() -> PredictionResult:
 
 | 方法 | 当前状态 |
 | --- | --- |
-| `get_weapon(weapon_id: int) -> Weapon \| None` | 已接入，按 Excel 编号查库。 |
-| `get_weapon_by_label(label: str) -> Weapon \| None` | 已接入，按原始标签映射到 Excel 编号查库。 |
-| `initialize_data() -> None`、`load_data() -> None`、`save_data() -> None` | 已接入，首次初始化演示数据，读写已有玩家库存。 |
+| `get_weapon(weapon_id: int) -> Weapon \| None` | 按编号读取当前目录。 |
+| `get_weapon_by_label(label: str) -> Weapon \| None` | 按原始标签查当前目录，映射对应条目已删除时返回 `None`。 |
+| `list_weapons(sort_by="weapon_id", descending=False) -> list[Weapon]` | 复制并排序目录。可按编号、名称或伤害排序。 |
+| `add_weapon(weapon: Weapon) -> Weapon`、`update_weapon(weapon_id: int, **changes) -> Weapon` | 保存新增或更新后的目录条目。新增保留 1 至 6 号，现存武器编号固定。 |
+| `delete_weapon(weapon_id: int) -> None` | 库存无人持有时删除目录条目，标签映射和历史保留原编号。 |
+| `initialize_data() -> None`、`load_data() -> None`、`save_data() -> None` | 首次初始化演示数据，读写玩家库存，从存档恢复目录。 |
 | `add_player(nickname: str) -> Player`、`get_player(player_id: str) -> Player \| None` | 已接入，创建时分配玩家编号。 |
 | `register_player(nickname: str, password: str) -> Player`、`authenticate_player(player_id: str, password: str) -> Player \| None` | 已接入，供 HTTP 注册和登录使用。 |
 | `get_inventory(player_id: str) -> dict[int, int]` | 已接入，返回当前库存。 |
 | `set_inventory(player_id: str, weapon_id: int, ammo: int) -> dict[int, int]` | 已接入，添加持有项或设置弹药数，返回本次保存的库存副本。 |
 | `remove_inventory(player_id: str, weapon_id: int) -> dict[int, int]` | 已接入，移除持有项并返回库存副本。 |
-| `add_history(player_id: str, audio_file: str, dataset_label: str) -> HistoryRecord` | 历史写入待接入，由 A 分配编号、记录时间并查询武器编号。 |
-| `get_history(player_id: str) -> list[HistoryRecord]` | 历史查询待接入。 |
+| `add_history(player_id: str, audio_file: str, dataset_label: str) -> HistoryRecord` | 分配编号、记录时间、查询武器编号并保存历史。正式预测成功后为登录玩家调用。 |
+| `get_history(player_id: str) -> list[HistoryRecord]` | 按历史编号降序返回指定玩家记录，HTTP 层校验本人会话。 |
 
-课堂演示使用玩家编号和演示密码，后端校验通过后可读写该玩家的库存。新玩家通过创建流程获得编号。历史待接入，接入后由 A 将正式预测结果记入当前玩家的历史。[玩家登录](03-API.md#玩家登录)
+课堂演示使用玩家编号和演示密码。后端校验会话后允许读写本人库存、查询本人历史。新玩家通过创建流程获得编号。正式预测请求开始时绑定玩家身份，成功后用原始文件名和原始标签保存该玩家的历史。访客仍可识别，模拟、失败与访客请求无个人历史写入。[玩家登录](03-API.md#玩家登录) · [本人识别历史](03-API.md#本人识别历史)
 
-老师的作业第 2 页要求玩家可以创建、选择和切换，从武器库增删持有项，记录剩余弹药并在重启后恢复。第 4 页要求识别结果与当前玩家的库存匹配。课堂验收可使用预配与空库存账号，分别验证持有与未持有。[演示账号与库存](03-API.md#演示账号与库存)
+按组内对作业的转述，第 2 页要求创建、选择和切换玩家，从武器库增删本人持有项，记录剩余弹药并在重启后恢复。第 4 页要求识别结果与当前玩家库存匹配。课堂验收可使用预配与空库存账号验证两种情况。[演示账号与库存](03-API.md#演示账号与库存)
+
+当前仓库未收录教师作业原件，组内转述涵盖本人库存，未说明全局目录授权。本项目将目录读取公开，写入默认关闭，由部署者通过 `PUBG_CATALOG_ADMIN_IDS` 显式授权启动时已存在的账号。普通玩家使用现有 Cookie 会话管理本人库存，专用账号获得全局目录写权限后可通过 HTTP 验收。Vue 的目录写入与历史展示留待页面接入。[目录写入权限](03-API.md#写入权限)
 
 ## 6. 协作与验收
 
@@ -135,11 +140,12 @@ A、B、C 先核对标签映射，随后按分工交付。需要调整签名、�
 | B 特征交接 | 同一个 MP3 的批量和单条特征列一致，数值落在 B、C 约定的误差内。Vue 显示波形与频谱，Python 测试验证两张 Matplotlib 图及其坐标。 |
 | C 模型交接 | 同一个 MP3 的单条接口和训练流水线推理标签一致，特征集合、列名和顺序与元数据相符。 |
 | A 玩家与库存 | 正确的编号和密码可登录。新增玩家编号唯一，切换玩家后只展示其库存。验证添加、更新、移除、零弹药和进程重启。 |
-| A 识别与历史 | 模拟识别可查看当前玩家的持有情况。正式识别可验证库外标签和 `nogun`。历史接入后，同一文件两次成功识别使用独立历史编号。 |
-| 异常与恢复 | 无效账号、损坏 MP3、缺模型或识别失败有明确提示。模拟与失败操作均不写入识别历史。 |
+| A 识别与历史 | 模拟识别可查看当前玩家的持有情况。正式识别保存原始库外标签和 `nogun`，同一文件两次成功识别使用不同历史编号。通过 HTTP 验证本人可查、其他账号不可查，以及服务重启后仍可查。 |
+| A 目录管理 | 通过 HTTP 验证访客查询、普通玩家写入被拒、授权账号增改删与重启恢复。库存仍持有的条目删除返回 `409`。 |
+| 异常与恢复 | 无效账号、损坏 MP3、缺模型或识别失败有明确提示。访客、模拟与失败操作均无个人历史写入。 |
 
 ## 7. V2.0 变更
 
 - 联调页面使用 Vue，音频、玩家和库存操作通过 FastAPI HTTP 接口接入。
 - HTTP 契约、数据结构与协作函数分别维护。本版本新增上传编号 `audio_id`，原有编号、标签、数据路径和 B、C 函数签名沿用 V0.6 约定。
-- 系统状态、上传、模拟预测、音频特征、ECharts 序列、读武器目录、玩家登录与库存可用。正式预测依赖已部署的模型。武器目录写入和历史待接入。
+- 系统状态、上传、模拟预测、音频特征、ECharts 序列、目录读写、玩家登录、本人库存和本人历史的 HTTP 接口可用。正式预测依赖已部署的模型。全体玩家列表仍为预留接口。

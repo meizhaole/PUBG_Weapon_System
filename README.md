@@ -97,7 +97,7 @@ Copy-Item -LiteralPath 'outputs/formal/models/best_model.joblib', 'outputs/forma
 
 - A 负责 Vue、FastAPI、信息管理和联调。上传 MP3 后点“查看波形与频谱”，Vue 显示两张 ECharts 图。
 - 玩家可创建账号、登录、退出并切换账号，在自己的库存中添加武器、更新弹药数、移除和查看持有列表。零发弹药表示仍持有该武器。
-- B 的绘图和特征提取已接入。正式预测使用本地部署的模型对。武器目录写入与历史接口仍待接入。
+- B 的绘图和特征提取已接入，正式预测使用本地部署的模型对。登录玩家的成功正式预测保存到本人历史。目录公开读取，写入需由部署者显式授权，历史展示和目录编辑页面待联调。[HTTP 契约](doc/03-API.md)
 - 上传文件位于 FastAPI 单进程的临时目录。正常停服会清理该批文件，重启后需重新上传。模拟结果不会写入库存或历史。
 
 ## 课程数据与交接产物
@@ -106,7 +106,7 @@ Copy-Item -LiteralPath 'outputs/formal/models/best_model.joblib', 'outputs/forma
 
 课程演示可以先把少量老师提供的测试 MP3 集中到本地文件夹，在现有页面点“选择 MP3 文件”上传。[音频演示方案](doc/02-INTERFACE.md#课程演示的音频选择)
 
-正式模型对位于 `outputs/formal/models/`，评估插图位于 `outputs/formal/figures/`。`data/state.json` 保存本地玩家、库存和密码摘要。
+正式模型对位于 `outputs/formal/models/`，评估插图位于 `outputs/formal/figures/`。`data/state.json` 保存本地玩家、库存、密码摘要、武器目录和识别历史。
 
 ## 联调验证
 
@@ -122,8 +122,8 @@ npm.cmd --prefix frontend run build
 
 | 检查 | 本阶段结果 |
 | --- | --- |
-| Python 接口回归 | 覆盖账号与库存、模拟识别、音频上传、特征和图表坐标。测试总数见命令输出。 |
-| FastAPI | OpenAPI 列出 21 项 HTTP 操作。库存访问受当前会话约束，未登录返回 `401`，跨账号访问返回 `403`。 |
+| Python 接口回归 | 覆盖账号、库存、目录、历史、模拟与正式预测、音频上传、特征和图表坐标。测试总数见命令输出。 |
+| FastAPI | OpenAPI 列出 21 项 HTTP 操作。本人库存和历史受当前会话约束，未登录返回 `401`，跨账号访问返回 `403`。 |
 | 前端检查 | ESLint、Prettier、TypeScript 和 Vite 构建均通过。 |
 | Vue 浏览器联调 | Playwright 验证账号与库存、模拟识别查库存，以及上传 MP3 后绘制波形和频谱。 |
 
