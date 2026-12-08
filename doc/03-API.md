@@ -80,7 +80,7 @@ Vue 通过同源路径 `/api/v2` 请求 FastAPI。开发时由 Vite 将该路径
 
 ### 武器目录管理
 
-列表和详情支持访客访问。`GET /weapons` 的 `sort_by` 可取 `weapon_id`、`weapon_name`、`damage`，默认 `weapon_id`。传 `descending=true` 可降序，默认 `false`。名称以 `casefold()` 排序，名称和伤害并列时按编号升序，伤害空值在两种方向中均排最后。
+列表和详情支持访客访问。`GET /weapons` 的 `sort_by` 可取 `weapon_id`、`weapon_name`、`damage`、`fire_rate`，默认 `weapon_id`。传 `descending=true` 可降序，默认 `false`。名称以 `casefold()` 排序，名称、伤害或射速并列时按编号升序。伤害和射速的空值在两种方向中均排最后。
 
 新增需要正整数 `weapon_id` 和去掉首尾空白后非空的 `weapon_name`。`damage` 接受非负整数，`category` 接受字符串，`fire_rate` 接受非负有限数值。这三个字段可省略或传 `null`。编号 1 至 6 为课程保留编号，现有目录、库存、标签映射或历史中已被引用的编号均不能用于新增。
 
@@ -141,7 +141,7 @@ $env:PUBG_CATALOG_ADMIN_IDS = '20260003,20260004'
 }
 ~~~
 
-前端在登录后用返回的 `weapon_id` 匹配当前玩家库存，显示持有情况和剩余弹药。模拟识别只查询库存。
+前端匹配到 `weapon` 后显示名称、编号、类别、伤害和射速，空值显示为“未录入”。登录后用 `weapon_id` 匹配当前玩家库存，显示持有情况和剩余弹药。模拟识别只查询库存。
 
 正式接口接收 `{audio_id}`，查找上传文件并调用 `predict_mp3()`。安装共享环境并 [成对部署](../README.md#部署正式模型) 后，预测成功时返回 `200`。缺少任一模型文件时返回 `501`，模型校验或预测失败时返回 `422`。
 
