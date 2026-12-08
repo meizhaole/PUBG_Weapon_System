@@ -89,7 +89,7 @@ Copy-Item -LiteralPath 'outputs/formal/models/best_model.joblib', 'outputs/forma
 | --- | --- |
 | [01 入门指南](doc/01-入门指南.md) | 从启动到第一次联调，按角色说明学什么、改哪个文件、怎么验证 |
 | [02 三人协作接口](doc/02-INTERFACE.md) | 三人职责、Python 签名、音频与模型交接、联调验收 |
-| [03 前后端 HTTP 接口](doc/03-API.md) | `/api/v2` 路由、响应和错误、玩家登录和库存接口 |
+| [03 前后端 HTTP 接口](doc/03-API.md) | `/api/v2` 路由、授权、错误及目录、库存和历史的联动 |
 | [04 统一数据结构](doc/04-DATA_SCHEMA.md) | 武器编号、原始标签、玩家与历史编号、库存与绘图数据结构 |
 | [05 项目文件说明](doc/05-项目文件说明.md) | 按目录查每个文件放什么、负责什么、由谁生成 |
 
@@ -97,7 +97,7 @@ Copy-Item -LiteralPath 'outputs/formal/models/best_model.joblib', 'outputs/forma
 
 - A 负责 Vue、FastAPI、信息管理和联调。上传 MP3 后点“查看波形与频谱”，Vue 显示两张 ECharts 图。
 - 玩家可创建账号、登录、退出并切换账号，在自己的库存中添加武器、更新弹药数、移除和查看持有列表。零发弹药表示仍持有该武器。
-- B 的绘图和特征提取已接入，正式预测使用本地部署的模型对。登录玩家的成功正式预测保存到本人历史。目录公开读取，写入需由部署者显式授权，历史展示和目录编辑页面待联调。[HTTP 契约](doc/03-API.md)
+- 正式预测使用本地部署的模型对。登录后的成功正式预测自动刷新页面的本人识别历史。在课程武器目录中可按编号、名称或伤害排序；全局目录的新增、编辑和删除需由部署者显式授权。[HTTP 契约](doc/03-API.md)
 - 上传文件位于 FastAPI 单进程的临时目录。正常停服会清理该批文件，重启后需重新上传。模拟结果不会写入库存或历史。
 
 ## 课程数据与交接产物
@@ -117,6 +117,7 @@ python -m ruff check backend tests/api_checks.py tests/interface_checks.py
 python -m ruff format --check backend tests/api_checks.py tests/interface_checks.py
 npm.cmd --prefix frontend run lint
 npm.cmd --prefix frontend run format:check
+npm.cmd --prefix frontend run typecheck
 npm.cmd --prefix frontend run build
 ```
 
@@ -125,6 +126,6 @@ npm.cmd --prefix frontend run build
 | Python 接口回归 | 覆盖账号、库存、目录、历史、模拟与正式预测、音频上传、特征和图表坐标。测试总数见命令输出。 |
 | FastAPI | OpenAPI 列出 21 项 HTTP 操作。本人库存和历史受当前会话约束，未登录返回 `401`，跨账号访问返回 `403`。 |
 | 前端检查 | ESLint、Prettier、TypeScript 和 Vite 构建均通过。 |
-| Vue 浏览器联调 | Playwright 验证账号与库存、模拟识别查库存，以及上传 MP3 后绘制波形和频谱。 |
+| Vue 浏览器联调 | Playwright CLI 验证账号与库存、真实 MP3 的识别历史、换号后丢弃旧响应，以及目录排序、授权写入和库存冲突。 |
 
 部署正式模型后，可以用同一段有效 MP3 验证上传、网页图表和正式识别。

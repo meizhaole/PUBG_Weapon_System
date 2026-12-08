@@ -1,6 +1,6 @@
 # A 的剩余工作与逐步验收
 
-审查日期 2026-12-06。以本地 `main` 移除 Streamlit 后的实现和验收结果为准。课堂演示通过 Vue 页面和 FastAPI 完成。各节的提示词可单独复制给 Codex，按完成条件更新 [项目 TODO](TODO.md)。
+审查日期 2026-12-08。以本地 `main` 的实现和验收结果为准。课堂演示通过 Vue 页面和 FastAPI 完成。各节的提示词可单独复制给 Codex，按完成条件更新 [项目 TODO](TODO.md)。
 
 ## B 交付复核
 
@@ -21,9 +21,15 @@
 - `pubg-team` 使用 Python 3.12.7。移除 Streamlit 后，依赖检查、35 项回归和 Vue 构建均通过。FastAPI 用 `m4_0m_center_0366.mp3` 验证了上传、36 项特征、波形与频谱和正式预测，返回 `m4`（M416），置信度为 1.0。
 - 浏览器已验证换号和重新登录后丢弃旧预测，目录刷新失败时保留上次结果。目录读取和库存写入已返回独立快照。
 
+## 2026-12-08 验证记录
+
+- 后端 63 项回归通过。前端 lint、格式检查、类型检查和构建均通过。
+- Playwright CLI 连接独立状态的 FastAPI 与 Vue。真实 `m4_0m_center_0366.mp3` 可显示特征、波形与频谱，重复识别产生两条历史。真实 `nogun_None_None_0394.mp3` 返回空武器并刷新历史。延迟放行旧账号的预测和历史响应，切换后仍只展示新账号的数据。
+- 目录实测覆盖三种字段排序、授权维护、普通玩家写入 `403` 和库存关联 `409`。重启后目录保留，重新登录可读回历史。联调使用独立状态文件。
+
 ## A 的执行顺序
 
-**现在先接第 4、5 步的 Vue 页面**，再完成课堂全流程演示。历史查询、正式预测写入及武器目录管理的 HTTP 接口已接通，目录写权限由部署者显式授权。第 1 和第 6 步已通过本机验收，换电脑或更换模型时再复核。
+第 4、5 步的 Vue 目录和本人历史已接通。下次课堂演示按第 7、8 步复查运行环境和小组交付。目录写权限由部署者显式授权。第 1 和第 6 步已通过本机验收，换电脑或更换模型时再复核。
 
 ```mermaid
 flowchart LR
@@ -45,11 +51,11 @@ flowchart LR
 - 本机可用 `data/Arms.xlsx`、`data/gun_sound_v2/gun_sound_train/` 和 `gun_sound_test/`。用 `m4_0m_center_0366.mp3` 作为共同验收样本。
 - 模型、特征表、清单和评估来自同一批交付。换电脑时把 Excel 和指定 MP3 放在仓库约定的位置，使用 Git 中的 [正式评估产物](正式模型交接结果.md#一次性交付清单)。
 
-### 2. 在 `WeaponManager` 实现历史读取和持久化
+### 2. `WeaponManager` 历史读取和持久化已完成
 
 **涉及文件**　[weapon_manager.py](backend/weapon_manager.py)、`tests/`、[数据结构](doc/04-DATA_SCHEMA.md#3-历史与状态文件)。
 
-1. 补齐当前的 `add_history()` 和 `get_history()` 占位，沿用 `HistoryRecord` 的六个字段。将服务器本地时间写入 `recognized_at`，格式为 `YYYY-MM-DD HH:MM:SS`。保留原始文件名和模型标签。用 `get_weapon_by_label()` 查询当前目录中的武器编号，库外标签和 `nogun` 的 `weapon_id` 为 `null`。
+1. `add_history()` 和 `get_history()` 沿用 `HistoryRecord` 的六个字段。将服务器本地时间写入 `recognized_at`，格式为 `YYYY-MM-DD HH:MM:SS`。保留原始文件名和模型标签。用 `get_weapon_by_label()` 查询当前目录中的武器编号，库外标签和 `nogun` 的 `weapon_id` 为 `null`。
 2. 在单进程的现有 `_lock` 内分配跨玩家自增编号，按 `max(next_history_id, 已用最大编号 + 1)` 处理旧数据。历史和计数放入同一份新状态，复用 `_write_state()`。写盘成功后再替换内存状态。旧文件缺历史字段时按空记录处理，保留库存、凭据、目录及其余字段。
 3. 只返回指定玩家的记录，按 `history_id` 从新到旧，返回副本。
 
@@ -69,9 +75,9 @@ flowchart LR
 
 > **复验**　用隔离状态测试重复预测、本人访问、失败零写入和重启恢复。
 
-### 4. 在 Vue 展示本人历史并验证账号切换
+### 4. Vue 本人历史与账号切换已完成
 
-**涉及文件**　[App.vue](frontend/src/App.vue)、[AudioWorkspace.vue](frontend/src/AudioWorkspace.vue)、[api.ts](frontend/src/api.ts)、`types.ts`，以及新增的历史展示组件。
+**涉及文件**　[App.vue](frontend/src/App.vue)、[AudioWorkspace.vue](frontend/src/AudioWorkspace.vue)、[api.ts](frontend/src/api.ts)、[HistoryPanel.vue](frontend/src/HistoryPanel.vue) 和 `types.ts`。
 
 1. 登录或恢复会话时查询本人历史，显示时间、文件名、原始标签和可查到的武器信息，处理加载、空列表和失败状态。复用现有的 `HistoryRecord` 类型。历史中仍可展示已下架武器的原编号。
 2. 当前账号的正式预测成功后刷新历史，`nogun` 和库外标签也要刷新。复用 `App.vue` 的会话代次及 [useRequestState.ts](frontend/src/useRequestState.ts) 的请求守护，换号、退出或登录失效时清空历史并丢弃过期响应。预测与库存沿用现有联动。
@@ -81,9 +87,9 @@ flowchart LR
 
 > **提示词**　接入本人历史 API，复用已有类型、请求封装和调试总线。通过 Playwright CLI 校验两个账号和旧请求晚到场景，保留正式和模拟预测原有行为。
 
-### 5. 完成武器目录新增、修改、删除和排序
+### 5. 武器目录新增、修改、删除和排序已完成
 
-**涉及文件**　[weapon_manager.py](backend/weapon_manager.py)、[目录回归](tests/catalog_checks.py)、`backend/weapons.py`、`backend/schemas.py`、Vue 目录组件和 `tests/api_checks.py`。
+**涉及文件**　[weapon_manager.py](backend/weapon_manager.py)、[目录回归](tests/catalog_checks.py)、`backend/weapons.py`、`backend/schemas.py`、[WeaponCatalog.vue](frontend/src/WeaponCatalog.vue) 和 `tests/api_checks.py`。
 
 1. 目录公开读取，写入依赖有效登录和部署者设置的 `PUBG_CATALOG_ADMIN_IDS`。服务启动时只接受已存在的编号，默认名单为空。库存仍引用的条目（含零弹药）返回 `409`。[HTTP 契约](doc/03-API.md)
 2. **管理层已完成。** 合法目录从 `data/state.json` 恢复，旧空目录或非法目录回读 `Arms.xlsx`。`weapons_initialized` 标记明确保存过的空目录。目录写入复用库存写入的锁和原子保存，库存含该编号时禁止删除，零弹药也算持有。删除后保留历史和标签映射，映射找不到已删除条目时返回 `None`。编号 `1–6` 保留，新编号不能与现有目录或标签、库存和历史引用冲突。
