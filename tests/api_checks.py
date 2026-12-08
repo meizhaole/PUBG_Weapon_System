@@ -10,14 +10,17 @@ from shutil import copyfile
 from tempfile import TemporaryDirectory
 from threading import Event
 from unittest.mock import patch
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import numpy as np
 import soundfile as sf
+from fastapi import Request
 from fastapi.testclient import TestClient
 from openpyxl import Workbook
 
 from audio_features import BASIC_FEATURE_COLUMNS
+from backend.audio import get_audio_filename
+from backend.errors import ApiError
 from backend.main import create_app
 from backend.weapon_manager import WeaponManager
 
@@ -146,6 +149,66 @@ class ApiTests(unittest.TestCase):
             with self.subTest(route=route):
                 self.assert_api_error(self.client.get(route), 501, "NOT_IMPLEMENTED")
 
+    def test_upload_indexes_cleaned_filename_for_each_uuid(self):
+        request = Request({"type": "http", "app": self.app})
+        filenames = {}
+        for payload in (b"first recording", b"second recording"):
+            uploaded = self.client.post(
+                "audio", files={"file": ("incoming/sample.mp3", payload)}
+            )
+            self.assertEqual(uploaded.status_code, 201, uploaded.text)
+            data = uploaded.json()["data"]
+            audio_id = UUID(data["audio_id"])
+            self.assertNotIn(audio_id, filenames)
+            self.assertEqual(data["filename"], "sample.mp3")
+            self.assertEqual(data["size_bytes"], len(payload))
+            self.assertEqual(get_audio_filename(request, audio_id), data["filename"])
+            self.assertEqual(
+                (self.app.state.upload_dir / f"{audio_id}.mp3").read_bytes(), payload
+            )
+            filenames[audio_id] = data["filename"]
+
+        self.assertEqual(self.app.state.audio_index, filenames)
+
+    def test_upload_copy_failure_leaves_no_index_or_partial_file(self):
+        def fail_copy(_source, destination):
+            destination.write(b"partial")
+            raise OSError("disk write failed")
+
+        with (
+            patch("backend.audio.copyfileobj", side_effect=fail_copy),
+            self.assertRaisesRegex(OSError, "disk write failed"),
+        ):
+            self.client.post("audio", files={"file": ("sample.mp3", b"fixture")})
+
+        self.assertEqual(self.app.state.audio_index, {})
+        self.assertEqual(list(self.app.state.upload_dir.iterdir()), [])
+
+    def test_audio_filename_index_expires_on_app_restart(self):
+        app = create_app(self.project_dir)
+        request = Request({"type": "http", "app": app})
+        base_url = "http://localhost/api/v2/"
+        with TestClient(app, base_url=base_url) as client:
+            uploaded = client.post("audio", files={"file": ("sample.mp3", b"fixture")})
+            self.assertEqual(uploaded.status_code, 201, uploaded.text)
+            audio_id = UUID(uploaded.json()["data"]["audio_id"])
+            self.assertEqual(get_audio_filename(request, audio_id), "sample.mp3")
+            upload_dir = app.state.upload_dir
+
+        self.assertFalse(upload_dir.exists())
+        self.assertEqual(app.state.audio_index, {})
+        with TestClient(app, base_url=base_url) as restarted:
+            self.assertEqual(app.state.audio_index, {})
+            with self.assertRaises(ApiError) as missing:
+                get_audio_filename(request, audio_id)
+            self.assertEqual(missing.exception.status_code, 404)
+            self.assertEqual(missing.exception.code, "AUDIO_NOT_FOUND")
+            response = restarted.get(f"audio/{audio_id}/charts")
+            self.assert_api_error(response, 404, "AUDIO_NOT_FOUND")
+            self.assertEqual(
+                missing.exception.detail, response.json()["error"]["message"]
+            )
+
     def test_valid_mp3_returns_basic_features(self):
         with BytesIO() as payload:
             sf.write(payload, np.zeros(4410, dtype=np.float32), 44100, format="MP3")
@@ -213,6 +276,7 @@ class ApiTests(unittest.TestCase):
             422,
             "EMPTY_AUDIO",
         )
+        self.assertEqual(self.app.state.audio_index, {})
         self.assert_api_error(
             self.client.post("predictions", json={"audio_id": "not-a-uuid"}),
             422,
