@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from uuid import UUID
 
 from fastapi import APIRouter, FastAPI
 
@@ -26,7 +27,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.sessions = {}
     with TemporaryDirectory(prefix="pubg-audio-") as upload_dir:
         app.state.upload_dir = Path(upload_dir)
-        yield
+        audio_index: dict[UUID, str] = {}
+        app.state.audio_index = audio_index
+        try:
+            yield
+        finally:
+            audio_index.clear()
 
 
 router = APIRouter(prefix=API_PREFIX, responses={422: {"model": ErrorResponse}})

@@ -31,10 +31,21 @@ MISSING_AUDIO = {404: {"model": ErrorResponse, "description": "上传记录不�
 router = APIRouter()
 
 
+def _audio_not_found() -> ApiError:
+    return ApiError(404, "AUDIO_NOT_FOUND", "音频不存在或上传编号已失效。")
+
+
+def get_audio_filename(request: Request, audio_id: UUID) -> str:
+    try:
+        return request.app.state.audio_index[audio_id]
+    except KeyError as error:
+        raise _audio_not_found() from error
+
+
 def locate_audio(request: Request, audio_id: UUID) -> Path:
     path = request.app.state.upload_dir / f"{audio_id}.mp3"
     if not path.is_file():
-        raise ApiError(404, "AUDIO_NOT_FOUND", "音频不存在或上传编号已失效。")
+        raise _audio_not_found()
     return path
 
 
@@ -73,6 +84,7 @@ def upload_audio(request: Request, file: UploadFile) -> Success[AudioUploadData]
     except OSError:
         path.unlink(missing_ok=True)
         raise
+    request.app.state.audio_index[audio_id] = filename
     return Success(
         data=AudioUploadData(audio_id=audio_id, filename=filename, size_bytes=file.size)
     )
