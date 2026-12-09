@@ -53,6 +53,9 @@ const {
   reset: resetMock,
 } = useRequestState<PredictionResponse>();
 const player = ref<Player | null>(null);
+const playerInitial = computed(
+  () => Array.from(player.value?.nickname.trim() ?? '')[0] ?? '?',
+);
 const playerNotice = ref('');
 const sessionId = ref(0);
 const restoringSession = ref(true);
@@ -210,16 +213,28 @@ onMounted(async () => {
         <a href="#player">我的库存</a>
         <a href="#evaluation">模型评估</a>
       </nav>
-      <a
-        v-if="player"
-        class="api-status"
-        :class="{ 'is-online': system.data, 'is-offline': system.error }"
-        href="#system"
-      >
-        {{
-          system.error ? 'API 离线' : system.data ? 'API 在线' : '连接 API 中'
-        }}
-      </a>
+      <div v-if="player" class="topbar-account">
+        <a
+          class="api-status"
+          :class="{ 'is-online': system.data, 'is-offline': system.error }"
+          href="#system"
+        >
+          {{
+            system.error ? 'API 离线' : system.data ? 'API 在线' : '连接 API 中'
+          }}
+        </a>
+        <a
+          class="player-badge"
+          href="#player"
+          :aria-label="`当前玩家 ${player.nickname}，查看玩家档案`"
+          :title="player.nickname"
+        >
+          <span class="player-avatar" aria-hidden="true">{{
+            playerInitial
+          }}</span>
+          <span class="player-badge-name">{{ player.nickname }}</span>
+        </a>
+      </div>
     </div>
   </header>
 
