@@ -10,6 +10,7 @@ __pycache__/
 /data/gun_sound_v2/
 /models/*
 !/models/.gitkeep
+# 忽略新增的本地运行产物，已跟踪的课程交付件仍随仓库分发。
 /outputs/*
 !/outputs/figures/
 /outputs/figures/*

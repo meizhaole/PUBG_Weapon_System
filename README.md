@@ -44,7 +44,7 @@ python -m uvicorn backend.main:app --app-dir ..
 npm.cmd run dev
 ```
 
-打开前端终端显示的地址，通常是 `http://localhost:5173`。浏览器由 Vite 代理连接后端，后端的接口文档位于 `http://127.0.0.1:8000/docs`。
+打开前端终端显示的地址，通常是 `http://localhost:5173`。先登录或创建玩家，再进入音频识别工作台。顶栏还可切换武器目录、玩家档案和模型评估。浏览器由 Vite 代理连接后端，接口文档位于 `http://127.0.0.1:8000/docs`。
 
 ## 演示账号与库存
 
@@ -55,8 +55,8 @@ npm.cmd run dev
 | `20260001` | `666666` | M249（轻机枪）50 发、M416（突击步枪）30 发、98K（栓动狙击步枪）5 发 |
 | `20260002` | `666666` | 空库存 |
 
-1. 登录 `20260001`，检查三个类别和总弹药 85 发。运行模拟识别，M416 应显示持有且剩余 30 发。
-2. 退出后登录 `20260002`。先运行模拟识别，检查 M416 显示未持有。再从目录选 M416 加入自己的库存，填写弹药数量。
+1. 登录 `20260001`，从头像打开「玩家档案 → 我的库存」，检查三个类别和总弹药 85 发。返回「音频识别」运行模拟识别，M416 应显示持有且剩余 30 发。
+2. 在玩家档案退出后登录 `20260002`。先运行模拟识别，检查 M416 显示未持有。再到「我的库存」选择 M416，填写弹药数量并添加。
 3. 重启 FastAPI 后重新登录 `20260002`，查看保存的弹药数，再移除 M416。切回 `20260001` 核对它的库存。
 
 玩家可通过页面创建新账号，创建时由系统分配玩家编号，新账号初始库存为空。运行状态保存在 `data/state.json`，后续启动读取保存的库存。两个固定密码仅用于本地课堂演示。
@@ -106,9 +106,9 @@ Copy-Item -LiteralPath 'outputs/formal/models/best_model.joblib', 'outputs/forma
 
 ### V2.0 接口变更
 
-- A 负责 Vue、FastAPI、信息管理和联调。上传 MP3 后点“查看波形与频谱”，Vue 显示两张 ECharts 图。
+- A 负责 Vue、FastAPI、信息管理和联调。上传 MP3 后，在「分析结果 → 波形与频谱」点击「查看波形与频谱」，Vue 显示两张 ECharts 图。
 - 玩家可创建账号、登录、退出并切换账号，在自己的库存中添加武器、更新弹药数、移除和查看持有列表。零发弹药表示仍持有该武器。
-- 正式预测使用本地部署的模型对。成功匹配目录时，页面显示名称、类别、伤害、已录入的射速和当前玩家持有情况。登录后的成功正式预测自动刷新本人历史。目录可按编号、名称、伤害排序，录入射速后也可按射速排序，增删改需由部署者显式授权。[HTTP 契约](doc/03-API.md)
+- 正式预测使用本地部署的模型对。成功匹配目录时，页面显示名称、类别、伤害、已录入的射速和当前玩家持有情况，有对应素材时也显示照片。成功的正式预测会刷新「玩家档案 → 识别历史」。目录可按编号、名称、伤害和射速排序，增删改需由部署者显式授权。[HTTP 契约](doc/03-API.md)
 - 上传文件位于 FastAPI 单进程的临时目录。正常停服会清理该批文件，重启后需重新上传。模拟结果不会写入库存或历史。
 
 ## 课程数据与交接产物
@@ -125,11 +125,11 @@ Copy-Item -LiteralPath 'outputs/formal/models/best_model.joblib', 'outputs/forma
 python -m pip install ruff
 python -m unittest discover -s tests -p '*_checks.py' -v
 python verify_handoff.py
-python -m ruff check backend tests/api_checks.py tests/interface_checks.py
-python -m ruff format --check backend tests/api_checks.py tests/interface_checks.py
+$pythonFiles = git ls-files '*.py'
+python -m ruff check $pythonFiles
+python -m ruff format --check $pythonFiles
 npm.cmd --prefix frontend run lint
 npm.cmd --prefix frontend run format:check
-npm.cmd --prefix frontend run typecheck
 npm.cmd --prefix frontend run build
 ```
 
