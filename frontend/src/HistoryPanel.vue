@@ -4,7 +4,6 @@ import { computed } from 'vue';
 import type { HistoryRecord, Weapon } from './types';
 
 const props = defineProps<{
-  signedIn: boolean;
   records: HistoryRecord[] | null;
   weapons: Weapon[] | null;
   loading: boolean;
@@ -39,66 +38,58 @@ function weaponSummary({
   >
     <div class="section-header">
       <h2 id="history-heading">本人识别历史</h2>
-      <ElButton
-        v-if="signedIn"
-        size="small"
-        :loading="loading"
-        @click="$emit('refresh')"
-      >
+      <ElButton size="small" :loading="loading" @click="$emit('refresh')">
         刷新历史
       </ElButton>
     </div>
 
-    <p v-if="!signedIn" class="history-hint">登录后查看本人的识别历史。</p>
-    <template v-else>
-      <ElAlert
-        v-if="error"
-        :title="error"
-        type="error"
-        :closable="false"
-        show-icon
-      />
-      <p v-if="loading" class="history-hint" role="status">正在读取识别历史…</p>
-      <p v-else-if="records?.length === 0" class="history-hint" role="status">
-        暂无识别历史。成功完成一次正式预测后，记录会显示在这里。
-      </p>
-      <div v-if="records?.length" class="table-scroll">
-        <table aria-labelledby="history-heading">
-          <thead>
-            <tr>
-              <th scope="col">历史编号</th>
-              <th scope="col">音频原始文件名</th>
-              <th scope="col">预测标签</th>
-              <th scope="col">武器信息</th>
-              <th scope="col">识别时间</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="record in records" :key="record.history_id">
-              <th scope="row">{{ record.history_id }}</th>
-              <td class="history-filename">
-                {{ record.audio_file || '未记录' }}
-              </td>
-              <td>
-                <code v-if="record.dataset_label">{{
-                  record.dataset_label
-                }}</code><span v-else>未记录</span>
-              </td>
-              <td>{{ weaponSummary(record) }}</td>
-              <td>
-                <time
-                  v-if="record.recognized_at"
-                  :datetime="record.recognized_at.replace(' ', 'T')"
-                >
-                  {{ record.recognized_at }}
-                </time>
-                <span v-else>未记录</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </template>
+    <ElAlert
+      v-if="error"
+      :title="error"
+      type="error"
+      :closable="false"
+      show-icon
+    />
+    <p v-if="loading" class="history-hint" role="status">正在读取识别历史…</p>
+    <p v-else-if="records?.length === 0" class="history-hint" role="status">
+      暂无识别历史。成功完成一次正式预测后，记录会显示在这里。
+    </p>
+    <div v-if="records?.length" class="table-scroll">
+      <table aria-labelledby="history-heading">
+        <thead>
+          <tr>
+            <th scope="col">历史编号</th>
+            <th scope="col">音频原始文件名</th>
+            <th scope="col">预测标签</th>
+            <th scope="col">武器信息</th>
+            <th scope="col">识别时间</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="record in records" :key="record.history_id">
+            <th scope="row">{{ record.history_id }}</th>
+            <td class="history-filename">
+              {{ record.audio_file || '未记录' }}
+            </td>
+            <td>
+              <code v-if="record.dataset_label">{{
+                record.dataset_label
+              }}</code><span v-else>未记录</span>
+            </td>
+            <td>{{ weaponSummary(record) }}</td>
+            <td>
+              <time
+                v-if="record.recognized_at"
+                :datetime="record.recognized_at.replace(' ', 'T')"
+              >
+                {{ record.recognized_at }}
+              </time>
+              <span v-else>未记录</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </section>
 </template>
 

@@ -1,17 +1,16 @@
 <script setup lang="ts">
 import { ElAlert, ElButton } from 'element-plus';
-import { onMounted, ref } from 'vue';
-import { api, ApiError } from './api';
+import { ref } from 'vue';
+import { api } from './api';
 import type { Player } from './types';
 
-const player = defineModel<Player | null>({ required: true });
-defineProps<{ notice: string }>();
+defineProps<{ notice: string; restoring: boolean }>();
+const emit = defineEmits<{ login: [player: Player] }>();
 
 const mode = ref<'login' | 'register'>('login');
 const playerId = ref('');
 const nickname = ref('');
 const password = ref('');
-const restoring = ref(true);
 const busy = ref(false);
 const error = ref('');
 const createdPlayerId = ref('');
@@ -59,54 +58,21 @@ async function submit() {
       nickname.value = '';
       return;
     }
-    player.value = await api.login({
+    const player = await api.login({
       player_id: playerId.value,
       password: password.value,
     });
-    createdPlayerId.value = '';
+    emit('login', player);
   });
   password.value = '';
 }
-
-async function logout() {
-  await perform(async () => {
-    await api.logout();
-    player.value = null;
-    playerId.value = '';
-    changeMode('login');
-  });
-}
-
-onMounted(async () => {
-  try {
-    player.value = await api.currentPlayer();
-  } catch (cause) {
-    if (!(cause instanceof ApiError && cause.status === 401)) {
-      error.value =
-        cause instanceof Error ? cause.message : '读取登录状态失败。';
-    }
-  } finally {
-    restoring.value = false;
-  }
-});
 </script>
 
 <template>
-  <section class="panel player-panel" aria-labelledby="player-heading">
-    <div class="section-header">
-      <div>
-        <h2 id="player-heading">
-          {{ player ? '当前玩家' : mode === 'login' ? '玩家登录' : '创建玩家' }}
-        </h2>
-        <p v-if="player">
-          <strong>{{ player.nickname }}</strong> ·
-          <code>{{ player.player_id }}</code>
-        </p>
-      </div>
-      <ElButton v-if="player" :loading="busy" @click="logout">
-        退出登录
-      </ElButton>
-    </div>
+  <section class="panel access-panel" aria-labelledby="access-heading">
+    <h2 id="access-heading" tabindex="-1">
+      {{ mode === 'login' ? '玩家登录' : '创建玩家' }}
+    </h2>
 
     <ElAlert
       v-if="error || notice"
@@ -117,7 +83,7 @@ onMounted(async () => {
     />
 
     <p v-if="restoring" role="status">正在检查登录状态…</p>
-    <template v-else-if="!player">
+    <template v-else>
       <ElAlert
         v-if="createdPlayerId"
         :title="`创建成功，玩家编号 ${createdPlayerId}。请使用刚设置的密码登录。`"

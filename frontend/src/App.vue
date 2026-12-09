@@ -3,7 +3,7 @@ import { ElAlert, ElButton, ElTag } from 'element-plus';
 import 'element-plus/es/components/alert/style/css';
 import 'element-plus/es/components/button/style/css';
 import 'element-plus/es/components/tag/style/css';
-import { computed, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import { api, ApiError } from './api';
 import AudioWorkspace from './AudioWorkspace.vue';
 import HistoryPanel from './HistoryPanel.vue';
@@ -36,7 +36,11 @@ const capabilityLabels: Record<Capability, string> = {
   history: '历史记录',
 };
 
-const { state: system, run: runSystem } = useRequestState<SystemStatus>();
+const {
+  state: system,
+  run: runSystem,
+  reset: resetSystem,
+} = useRequestState<SystemStatus>();
 const catalog = ref<Weapon[] | null>(null);
 const {
   state: history,
@@ -51,14 +55,50 @@ const {
 const player = ref<Player | null>(null);
 const playerNotice = ref('');
 const sessionId = ref(0);
+const restoringSession = ref(true);
+const loggingOut = ref(false);
 
 function setPlayer(nextPlayer: Player | null) {
   sessionId.value += 1;
   resetMock();
   resetHistory();
+  catalog.value = null;
   player.value = nextPlayer;
   playerNotice.value = '';
-  if (nextPlayer) refreshHistory();
+  if (nextPlayer) {
+    void runSystem(api.status);
+    refreshHistory();
+    const target = window.location.hash.slice(1);
+    const focusHeading = !restoringSession.value;
+    void nextTick(() => {
+      if (focusHeading) document.getElementById('workspace-heading')?.focus();
+      if (target) document.getElementById(target)?.scrollIntoView();
+    });
+    return;
+  }
+
+  resetSystem();
+  const { pathname, search, hash } = window.location;
+  if (hash) {
+    window.history.replaceState(window.history.state, '', pathname + search);
+  }
+  void nextTick(() => document.getElementById('access-heading')?.focus());
+}
+
+async function logout() {
+  const id = sessionId.value;
+  loggingOut.value = true;
+  try {
+    await api.logout();
+    if (sessionId.value === id) setPlayer(null);
+  } catch (cause) {
+    if (sessionId.value === id) {
+      playerNotice.value =
+        cause instanceof Error ? cause.message : '退出登录失败。';
+    }
+  } finally {
+    loggingOut.value = false;
+  }
 }
 
 function updateInventory(playerId: string, inventory: Inventory) {
@@ -143,8 +183,17 @@ function predictMock() {
   );
 }
 
-onMounted(() => {
-  void runSystem(api.status);
+onMounted(async () => {
+  try {
+    setPlayer(await api.currentPlayer());
+  } catch (cause) {
+    if (!(cause instanceof ApiError && cause.status === 401)) {
+      playerNotice.value =
+        cause instanceof Error ? cause.message : '读取登录状态失败。';
+    }
+  } finally {
+    restoringSession.value = false;
+  }
 });
 </script>
 
@@ -155,13 +204,14 @@ onMounted(() => {
         <span class="brand-mark" aria-hidden="true"></span>
         <span><strong>PUBG</strong><small>武器信息系统</small></span>
       </a>
-      <nav class="section-nav" aria-label="工作区导航">
+      <nav v-if="player" class="section-nav" aria-label="工作区导航">
         <a href="#audio">音频识别</a>
         <a href="#catalog">武器目录</a>
-        <a href="#player">玩家档案</a>
+        <a href="#player">我的库存</a>
         <a href="#evaluation">模型评估</a>
       </nav>
       <a
+        v-if="player"
         class="api-status"
         :class="{ 'is-online': system.data, 'is-offline': system.error }"
         href="#system"
@@ -173,10 +223,24 @@ onMounted(() => {
     </div>
   </header>
 
-  <main class="workspace">
+  <main v-if="!player" class="workspace access-workspace">
     <header id="overview" class="masthead">
       <div class="hero-copy">
         <h1>枪声<span>音频识别</span></h1>
+        <p>登录后可识别游戏枪声、管理个人库存和查看识别历史。</p>
+      </div>
+    </header>
+    <PlayerAccess
+      :notice="playerNotice"
+      :restoring="restoringSession"
+      @login="setPlayer"
+    />
+  </main>
+
+  <main v-else class="workspace">
+    <header id="overview" class="masthead">
+      <div class="hero-copy">
+        <h1 id="workspace-heading" tabindex="-1">枪声<span>音频识别</span></h1>
         <p>上传 MP3，匹配游戏武器目录，查看音频特征、波形与频谱。</p>
         <a class="hero-action" href="#audio"
           >开始识别 <span aria-hidden="true">→</span></a
@@ -187,7 +251,7 @@ onMounted(() => {
     <div class="workspace-grid">
       <AudioWorkspace
         id="audio"
-        :inventory="player?.inventory"
+        :inventory="player.inventory"
         :session="predictionSession"
       />
 
@@ -212,7 +276,7 @@ onMounted(() => {
           <PredictionSummary
             v-if="mock.data"
             :result="mock.data"
-            :inventory="player?.inventory"
+            :inventory="player.inventory"
           />
         </section>
 
@@ -272,14 +336,27 @@ onMounted(() => {
       />
     </div>
 
-    <PlayerAccess
-      id="player"
-      :model-value="player"
-      :notice="playerNotice"
-      @update:model-value="setPlayer"
-    />
+    <section id="player" class="panel" aria-labelledby="player-heading">
+      <div class="section-header">
+        <div>
+          <h2 id="player-heading">当前玩家</h2>
+          <p>
+            <strong>{{ player.nickname }}</strong> ·
+            <code>{{ player.player_id }}</code>
+          </p>
+        </div>
+        <ElButton :loading="loggingOut" @click="logout">退出登录</ElButton>
+      </div>
+      <ElAlert
+        v-if="playerNotice"
+        :title="playerNotice"
+        type="warning"
+        :closable="false"
+        show-icon
+      />
+    </section>
     <PlayerInventory
-      v-if="player"
+      id="inventory"
       :key="sessionId"
       :player="player"
       :weapons="catalog"
@@ -287,7 +364,6 @@ onMounted(() => {
       @expired="predictionSession.expire"
     />
     <HistoryPanel
-      :signed-in="player !== null"
       :records="history.data"
       :weapons="catalog"
       :loading="history.loading"
