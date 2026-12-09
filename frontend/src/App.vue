@@ -5,6 +5,8 @@ import 'element-plus/es/components/button/style/css';
 import 'element-plus/es/components/tag/style/css';
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { api, ApiError } from './api';
+import stockedPlayerAvatar from './assets/avatars/demo-20260001.webp';
+import emptyPlayerAvatar from './assets/avatars/demo-20260002.webp';
 import AudioWorkspace from './AudioWorkspace.vue';
 import HistoryPanel from './HistoryPanel.vue';
 import ModelEvaluation from './ModelEvaluation.vue';
@@ -88,6 +90,13 @@ const {
   reset: resetMock,
 } = useRequestState<PredictionResponse>();
 const player = ref<Player | null>(null);
+const demoAvatars: Partial<Record<string, string>> = {
+  '20260001': stockedPlayerAvatar,
+  '20260002': emptyPlayerAvatar,
+};
+const playerAvatar = computed(() =>
+  player.value ? demoAvatars[player.value.player_id] : undefined,
+);
 const playerInitial = computed(
   () => Array.from(player.value?.nickname.trim() ?? '')[0] ?? '?',
 );
@@ -279,9 +288,10 @@ onUnmounted(() => window.removeEventListener('hashchange', handleHashChange));
           :aria-label="`当前玩家 ${player.nickname}，查看玩家档案`"
           :title="player.nickname"
         >
-          <span class="player-avatar" aria-hidden="true">{{
-            playerInitial
-          }}</span>
+          <span class="player-avatar" aria-hidden="true">
+            <img v-if="playerAvatar" :src="playerAvatar" alt="" />
+            <template v-else>{{ playerInitial }}</template>
+          </span>
           <span class="player-badge-name">{{ player.nickname }}</span>
         </a>
       </div>
