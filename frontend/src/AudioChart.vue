@@ -61,12 +61,18 @@ function render() {
 }
 
 onMounted(() => {
-  if (!container.value) return;
-  const instance = init(container.value);
-  chart = instance;
-  resizeObserver = new ResizeObserver(() => instance.resize());
-  resizeObserver.observe(container.value);
-  render();
+  const element = container.value;
+  if (!element) return;
+  resizeObserver = new ResizeObserver(() => {
+    if (!element.clientWidth) return;
+    if (chart) {
+      chart.resize();
+    } else {
+      chart = init(element);
+      render();
+    }
+  });
+  resizeObserver.observe(element);
 });
 
 watch(() => props.points, render);

@@ -49,6 +49,21 @@ const {
 } = useRequestState<AudioCharts>();
 const file = shallowRef<File>();
 const featureSet = ref<FeatureSet>('basic');
+const resultViews = {
+  prediction: {
+    label: '识别结果',
+    hint: '运行正式预测后，这里会显示匹配的游戏武器。',
+  },
+  charts: { label: '波形与频谱', hint: '生成图表后，这里会显示波形与频谱。' },
+  features: {
+    label: '特征数据',
+    hint: '选择特征集合并开始分析，结果会显示在这里。',
+  },
+} as const;
+const resultView = ref<keyof typeof resultViews>('prediction');
+const resultState = computed(
+  () => ({ prediction, charts, features })[resultView.value],
+);
 const audioBusy = computed(
   () =>
     upload.loading || prediction.loading || features.loading || charts.loading,
@@ -66,6 +81,7 @@ function selectFile(event: Event) {
   const input = event.target as HTMLInputElement;
   resetUpload();
   resetAnalysis();
+  resultView.value = 'prediction';
   [file.value] = input.files ?? [];
 }
 
@@ -115,50 +131,69 @@ function loadCharts() {
 </script>
 
 <template>
-  <section class="panel audio-panel" aria-labelledby="audio-heading">
-    <div class="section-header">
-      <div>
-        <h2 id="audio-heading">音频上传与分析</h2>
-        <p id="audio-limit">支持 MP3，单个文件最多 20 MiB。</p>
+  <div class="audio-workspace">
+    <section class="panel audio-panel" aria-labelledby="audio-heading">
+      <div class="section-header">
+        <div>
+          <h2 id="audio-heading">音频样本</h2>
+          <p id="audio-limit">支持 MP3，单个文件最多 20 MiB。</p>
+        </div>
       </div>
-    </div>
-    <div class="upload-controls">
-      <label for="audio-file" class="control-label">选择 MP3 文件</label>
-      <div class="upload-actions">
-        <input
-          id="audio-file"
-          type="file"
-          accept=".mp3,audio/mpeg"
-          aria-describedby="audio-limit"
-          :disabled="audioBusy"
-          @change="selectFile"
-        />
-        <ElButton
-          type="primary"
-          :disabled="!file || (audioBusy && !upload.loading)"
-          :loading="upload.loading"
-          @click="uploadAudio"
-        >
-          上传音频
-        </ElButton>
+      <div class="upload-controls">
+        <label for="audio-file" class="control-label">选择 MP3 文件</label>
+        <div class="upload-actions">
+          <input
+            id="audio-file"
+            type="file"
+            accept=".mp3,audio/mpeg"
+            aria-describedby="audio-limit"
+            :disabled="audioBusy"
+            @change="selectFile"
+          />
+          <ElButton
+            type="primary"
+            :disabled="!file || (audioBusy && !upload.loading)"
+            :loading="upload.loading"
+            @click="uploadAudio"
+          >
+            上传音频
+          </ElButton>
+        </div>
       </div>
-    </div>
-    <ElAlert
-      v-if="upload.error"
-      :title="upload.error"
-      type="error"
-      :closable="false"
-      show-icon
-    />
-    <p v-if="upload.data" class="upload-result" role="status">
-      已上传 <strong>{{ upload.data.filename }}</strong> ·
-      {{ upload.data.size_bytes }}
-      字节
-    </p>
+      <ElAlert
+        v-if="upload.error"
+        :title="upload.error"
+        type="error"
+        :closable="false"
+        show-icon
+      />
+      <p v-if="upload.data" class="upload-result" role="status">
+        已上传 <strong>{{ upload.data.filename }}</strong> ·
+        {{ upload.data.size_bytes }} 字节
+      </p>
+    </section>
 
-    <div class="analysis-group" role="group" aria-label="音频分析操作">
+    <section class="panel" aria-labelledby="analysis-heading">
+      <div class="section-header">
+        <h2 id="analysis-heading">分析结果</h2>
+      </div>
+      <div class="view-switcher" role="group" aria-label="分析结果视图">
+        <button
+          v-for="(view, key) in resultViews"
+          :key="key"
+          type="button"
+          :aria-pressed="resultView === key"
+          aria-controls="analysis-output"
+          @click="resultView = key"
+        >
+          {{ view.label }}
+        </button>
+      </div>
+
       <div class="actions">
         <ElButton
+          v-if="resultView === 'prediction'"
+          type="primary"
           :disabled="!upload.data || (audioBusy && !prediction.loading)"
           :loading="prediction.loading"
           @click="predictAudio"
@@ -166,84 +201,106 @@ function loadCharts() {
           运行正式预测
         </ElButton>
         <ElButton
+          v-else-if="resultView === 'charts'"
           :disabled="!upload.data || (audioBusy && !charts.loading)"
           :loading="charts.loading"
           @click="loadCharts"
         >
           查看波形与频谱
         </ElButton>
+        <template v-else>
+          <ElSelect
+            v-model="featureSet"
+            aria-label="特征集合"
+            :disabled="audioBusy"
+            class="feature-select"
+          >
+            <ElOption label="基础特征" value="basic" />
+            <ElOption label="基础特征与 MFCC" value="basic_mfcc" />
+          </ElSelect>
+          <ElButton
+            :disabled="!upload.data || (audioBusy && !features.loading)"
+            :loading="features.loading"
+            @click="analyzeFeatures"
+          >
+            分析音频特征
+          </ElButton>
+        </template>
       </div>
-      <div class="actions">
-        <ElSelect
-          v-model="featureSet"
-          aria-label="特征集合"
-          :disabled="audioBusy"
-          class="feature-select"
-        >
-          <ElOption label="基础特征" value="basic" />
-          <ElOption label="基础特征与 MFCC" value="basic_mfcc" />
-        </ElSelect>
-        <ElButton
-          :disabled="!upload.data || (audioBusy && !features.loading)"
-          :loading="features.loading"
-          @click="analyzeFeatures"
-        >
-          分析音频特征
-        </ElButton>
-      </div>
-    </div>
 
-    <ElAlert
-      v-if="prediction.error"
-      :title="prediction.error"
-      type="warning"
-      :closable="false"
-      show-icon
-    />
-    <PredictionSummary
-      v-if="prediction.data"
-      :result="prediction.data"
-      :inventory="inventory"
-    />
-    <ElAlert
-      v-if="features.error"
-      :title="features.error"
-      type="warning"
-      :closable="false"
-      show-icon
-    />
-    <template v-if="features.data">
-      <p class="feature-summary">
-        特征集合 <code>{{ features.data.feature_set }}</code> ·
-        {{ Object.keys(features.data.features).length }} 维
-      </p>
-      <dl class="feature-list">
-        <div v-for="(value, key) in features.data.features" :key="key">
-          <dt>{{ key }}</dt>
-          <dd>{{ value }}</dd>
+      <div id="analysis-output" class="analysis-output">
+        <p v-if="resultState.loading" class="result-placeholder" role="status">
+          正在生成{{ resultViews[resultView].label }}…
+        </p>
+        <ElAlert
+          v-else-if="resultState.error"
+          :title="resultState.error"
+          type="warning"
+          :closable="false"
+          show-icon
+        />
+        <p v-else-if="!resultState.data" class="result-placeholder">
+          {{
+            upload.data
+              ? resultViews[resultView].hint
+              : '请先上传一段 MP3 音频。'
+          }}
+        </p>
+        <PredictionSummary
+          v-else-if="resultView === 'prediction' && prediction.data"
+          :result="prediction.data"
+          :inventory="inventory"
+        />
+        <template v-else-if="resultView === 'features' && features.data">
+          <p class="feature-summary">
+            特征集合 <code>{{ features.data.feature_set }}</code> ·
+            {{ Object.keys(features.data.features).length }} 维
+          </p>
+          <dl class="feature-list">
+            <div v-for="(value, key) in features.data.features" :key="key">
+              <dt>{{ key }}</dt>
+              <dd>{{ value }}</dd>
+            </div>
+          </dl>
+        </template>
+        <div
+          v-else-if="resultView === 'charts' && charts.data"
+          class="chart-grid"
+        >
+          <AudioChart
+            title="时域波形"
+            x-label="时间 (s)"
+            y-label="振幅"
+            :points="charts.data.waveform"
+          />
+          <AudioChart
+            title="单边幅度频谱"
+            x-label="频率 (Hz)"
+            y-label="幅度"
+            :points="charts.data.spectrum"
+          />
         </div>
-      </dl>
-    </template>
-    <ElAlert
-      v-if="charts.error"
-      :title="charts.error"
-      type="warning"
-      :closable="false"
-      show-icon
-    />
-    <div v-if="charts.data" class="chart-grid">
-      <AudioChart
-        title="时域波形"
-        x-label="时间 (s)"
-        y-label="振幅"
-        :points="charts.data.waveform"
-      />
-      <AudioChart
-        title="单边幅度频谱"
-        x-label="频率 (Hz)"
-        y-label="幅度"
-        :points="charts.data.spectrum"
-      />
-    </div>
-  </section>
+      </div>
+    </section>
+  </div>
 </template>
+
+<style scoped>
+.audio-workspace,
+.analysis-output {
+  display: grid;
+  min-width: 0;
+  gap: var(--gap);
+}
+
+.result-placeholder {
+  display: grid;
+  min-height: 72px;
+  place-items: center start;
+  padding: 14px;
+  border: 1px dashed var(--edge);
+  background: var(--recess);
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+</style>
