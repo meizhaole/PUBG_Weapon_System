@@ -180,7 +180,8 @@ dd {
 }
 
 .section-nav a:hover,
-.section-nav a:focus-visible {
+.section-nav a:focus-visible,
+.section-nav a[aria-current='page'] {
   border-bottom-color: var(--accent);
   color: var(--accent);
 }
@@ -367,26 +368,59 @@ h1 span {
   line-height: 1.75;
 }
 
-.hero-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 24px;
-  min-height: 44px;
-  margin-top: 25px;
-  padding: 0 18px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-size: 0.9rem;
-  font-weight: 800;
+.masthead.workspace-banner {
+  min-height: 184px;
+  padding: clamp(20px, 3.5vw, 42px);
+  background-position:
+    center,
+    center,
+    center 8%;
+}
+
+.workspace-banner h1 {
+  font-size: clamp(2.15rem, 4vw, 3.45rem);
+}
+
+.workspace-banner .hero-copy::before {
+  margin-bottom: 12px;
+}
+
+.workspace-banner .hero-copy p {
+  margin-top: 10px;
+}
+
+.view-title {
+  font-size: clamp(1.55rem, 3vw, 2.1rem);
+  letter-spacing: 0;
+}
+
+.view-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.view-switcher > :is(a, button) {
+  display: grid;
+  min-height: 38px;
+  place-items: center;
+  padding: 6px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+  background: var(--recess);
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
   text-decoration: none;
+  cursor: pointer;
 }
 
-.hero-action:hover {
-  background: var(--accent-hover);
-}
-
-.hero-action span {
-  font-size: 1.2rem;
+.view-switcher > :is(a, button):hover,
+.view-switcher > [aria-current='page'],
+.view-switcher > [aria-pressed='true'] {
+  border-color: #866735;
+  background: #302819;
+  color: var(--accent-hover);
 }
 
 .workspace-grid {
@@ -396,16 +430,12 @@ h1 span {
   gap: var(--gap);
 }
 
+.workspace-view,
 .support-panels,
 .panel {
   display: grid;
   min-width: 0;
   gap: var(--gap);
-}
-
-.support-panels {
-  grid-column: 2;
-  grid-row: 1 / span 2;
 }
 
 .panel {
@@ -754,13 +784,6 @@ tbody tr:last-child > * {
     min-height: 176px;
   }
 
-  .support-panels {
-    grid-column: auto;
-    grid-row: auto;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-  }
-
   .topbar-inner {
     grid-template-columns: auto 1fr auto;
     gap: 14px;
@@ -833,6 +856,12 @@ tbody tr:last-child > * {
       #212019;
   }
 
+  .masthead.workspace-banner {
+    background-position:
+      center,
+      76% center;
+  }
+
   h1 {
     font-size: clamp(2.05rem, 9.3vw, 2.75rem);
   }
@@ -840,10 +869,6 @@ tbody tr:last-child > * {
   .hero-copy p {
     max-width: 18rem;
     font-size: 0.9rem;
-  }
-
-  .support-panels {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .upload-actions {
@@ -858,7 +883,6 @@ tbody tr:last-child > * {
 }
 
 @media (forced-colors: active) {
-  .hero-action,
   .brand-mark {
     border: 1px solid ButtonText;
   }

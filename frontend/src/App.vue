@@ -3,7 +3,7 @@ import { ElAlert, ElButton, ElTag } from 'element-plus';
 import 'element-plus/es/components/alert/style/css';
 import 'element-plus/es/components/button/style/css';
 import 'element-plus/es/components/tag/style/css';
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { api, ApiError } from './api';
 import AudioWorkspace from './AudioWorkspace.vue';
 import HistoryPanel from './HistoryPanel.vue';
@@ -22,6 +22,41 @@ import type {
   Weapon,
 } from './types';
 import { useRequestState } from './useRequestState';
+
+const workspaceViews = [
+  { id: 'audio', label: '音频识别' },
+  { id: 'catalog', label: '武器目录' },
+  { id: 'player', label: '玩家档案' },
+  { id: 'evaluation', label: '模型评估' },
+] as const;
+
+const routeHeadings = {
+  audio: 'workspace-heading',
+  catalog: 'catalog-heading',
+  player: 'player-heading',
+  history: 'history-heading',
+  system: 'status-heading',
+  evaluation: 'evaluation-heading',
+} as const;
+
+type WorkspaceRoute = keyof typeof routeHeadings;
+
+function readRoute(): WorkspaceRoute {
+  const hash = window.location.hash.slice(1);
+  if (hash === 'inventory') return 'player';
+  return (
+    (Object.keys(routeHeadings) as WorkspaceRoute[]).find(
+      (route) => route === hash,
+    ) ?? 'audio'
+  );
+}
+
+const activeRoute = ref(readRoute());
+const activeView = computed(() => {
+  if (activeRoute.value === 'history') return 'player';
+  if (activeRoute.value === 'system') return 'audio';
+  return activeRoute.value;
+});
 
 const capabilityLabels: Record<Capability, string> = {
   upload: '音频上传',
@@ -61,6 +96,18 @@ const sessionId = ref(0);
 const restoringSession = ref(true);
 const loggingOut = ref(false);
 
+function revealView(moveFocus: boolean) {
+  const heading = document.getElementById(routeHeadings[activeRoute.value]);
+  if (moveFocus) heading?.focus({ preventScroll: true });
+  if (activeRoute.value === 'system') heading?.scrollIntoView();
+  else window.scrollTo(0, 0);
+}
+
+function handleHashChange() {
+  activeRoute.value = readRoute();
+  if (player.value) void nextTick(() => revealView(true));
+}
+
 function setPlayer(nextPlayer: Player | null) {
   sessionId.value += 1;
   resetMock();
@@ -71,12 +118,8 @@ function setPlayer(nextPlayer: Player | null) {
   if (nextPlayer) {
     void runSystem(api.status);
     refreshHistory();
-    const target = window.location.hash.slice(1);
     const focusHeading = !restoringSession.value;
-    void nextTick(() => {
-      if (focusHeading) document.getElementById('workspace-heading')?.focus();
-      if (target) document.getElementById(target)?.scrollIntoView();
-    });
+    void nextTick(() => revealView(focusHeading));
     return;
   }
 
@@ -85,6 +128,7 @@ function setPlayer(nextPlayer: Player | null) {
   if (hash) {
     window.history.replaceState(window.history.state, '', pathname + search);
   }
+  activeRoute.value = 'audio';
   void nextTick(() => document.getElementById('access-heading')?.focus());
 }
 
@@ -187,6 +231,7 @@ function predictMock() {
 }
 
 onMounted(async () => {
+  window.addEventListener('hashchange', handleHashChange);
   try {
     setPlayer(await api.currentPlayer());
   } catch (cause) {
@@ -198,6 +243,8 @@ onMounted(async () => {
     restoringSession.value = false;
   }
 });
+
+onUnmounted(() => window.removeEventListener('hashchange', handleHashChange));
 </script>
 
 <template>
@@ -208,10 +255,13 @@ onMounted(async () => {
         <span><strong>PUBG</strong><small>武器信息系统</small></span>
       </a>
       <nav v-if="player" class="section-nav" aria-label="工作区导航">
-        <a href="#audio">音频识别</a>
-        <a href="#catalog">武器目录</a>
-        <a href="#player">我的库存</a>
-        <a href="#evaluation">模型评估</a>
+        <a
+          v-for="view in workspaceViews"
+          :key="view.id"
+          :href="`#${view.id}`"
+          :aria-current="activeView === view.id ? 'page' : undefined"
+          >{{ view.label }}</a
+        >
       </nav>
       <div v-if="player" class="topbar-account">
         <a
@@ -253,138 +303,164 @@ onMounted(async () => {
   </main>
 
   <main v-else class="workspace">
-    <header id="overview" class="masthead">
-      <div class="hero-copy">
-        <h1 id="workspace-heading" tabindex="-1">枪声<span>音频识别</span></h1>
-        <p>上传 MP3，匹配游戏武器目录，查看音频特征、波形与频谱。</p>
-        <a class="hero-action" href="#audio"
-          >开始识别 <span aria-hidden="true">→</span></a
-        >
-      </div>
-    </header>
+    <div v-show="activeView === 'audio'" id="audio" class="workspace-view">
+      <header id="overview" class="masthead workspace-banner">
+        <div class="hero-copy">
+          <h1 id="workspace-heading" tabindex="-1">
+            枪声<span>音频识别</span>
+          </h1>
+          <p>上传 MP3，识别游戏武器并查看波形、频谱和音频特征。</p>
+        </div>
+      </header>
 
-    <div class="workspace-grid">
-      <AudioWorkspace
-        id="audio"
-        :inventory="player.inventory"
-        :session="predictionSession"
-      />
+      <div class="workspace-grid">
+        <AudioWorkspace
+          :inventory="player.inventory"
+          :session="predictionSession"
+        />
 
-      <aside class="support-panels" aria-label="识别诊断">
-        <section class="panel mock-panel" aria-labelledby="mock-heading">
-          <div class="section-header">
-            <div>
-              <h2 id="mock-heading">模拟识别</h2>
-              <p>使用固定标签 <code>m4</code> 验证目录匹配。</p>
+        <aside class="support-panels" aria-label="识别诊断">
+          <section class="panel mock-panel" aria-labelledby="mock-heading">
+            <div class="section-header">
+              <div>
+                <h2 id="mock-heading">模拟识别</h2>
+                <p>使用固定标签 <code>m4</code> 验证目录匹配。</p>
+              </div>
             </div>
-          </div>
-          <ElButton :loading="mock.loading" @click="predictMock">
-            运行模拟识别
-          </ElButton>
-          <ElAlert
-            v-if="mock.error"
-            :title="mock.error"
-            type="error"
-            :closable="false"
-            show-icon
-          />
-          <PredictionSummary
-            v-if="mock.data"
-            :result="mock.data"
-            :inventory="player.inventory"
-          />
-        </section>
-
-        <section id="system" class="panel" aria-labelledby="status-heading">
-          <div class="section-header">
-            <div>
-              <h2 id="status-heading">系统状态</h2>
-              <p v-if="system.data" class="api-version">
-                API V{{ system.data.api_version }}
-              </p>
-            </div>
-            <ElButton
-              size="small"
-              :loading="system.loading"
-              @click="runSystem(api.status)"
-            >
-              刷新
+            <ElButton :loading="mock.loading" @click="predictMock">
+              运行模拟识别
             </ElButton>
-          </div>
-          <ElAlert
-            v-if="system.error"
-            :title="system.error"
-            type="error"
-            :closable="false"
-            show-icon
-          />
-          <dl v-if="system.data" class="capabilities">
-            <div v-for="(label, key) in capabilityLabels" :key="key">
-              <dt>{{ label }}</dt>
-              <dd>
-                <ElTag
-                  size="small"
-                  :type="
-                    system.data.capabilities[key] === 'available'
-                      ? 'success'
-                      : 'info'
-                  "
-                >
-                  {{
-                    system.data.capabilities[key] === 'available'
-                      ? '可用'
-                      : '待接入'
-                  }}
-                </ElTag>
-              </dd>
-            </div>
-          </dl>
-        </section>
-      </aside>
+            <ElAlert
+              v-if="mock.error"
+              :title="mock.error"
+              type="error"
+              :closable="false"
+              show-icon
+            />
+            <PredictionSummary
+              v-if="mock.data"
+              :result="mock.data"
+              :inventory="player.inventory"
+            />
+          </section>
 
-      <WeaponCatalog
-        id="catalog"
-        :player="player"
-        :session-id="sessionId"
-        @loaded="catalog = $event"
-        @expired="expirePlayer"
-      />
+          <section
+            v-if="activeRoute === 'system'"
+            id="system"
+            class="panel"
+            aria-labelledby="status-heading"
+          >
+            <div class="section-header">
+              <div>
+                <h2 id="status-heading" tabindex="-1">系统状态</h2>
+                <p v-if="system.data" class="api-version">
+                  API V{{ system.data.api_version }}
+                </p>
+              </div>
+              <ElButton
+                size="small"
+                :loading="system.loading"
+                @click="runSystem(api.status)"
+              >
+                刷新
+              </ElButton>
+            </div>
+            <ElAlert
+              v-if="system.error"
+              :title="system.error"
+              type="error"
+              :closable="false"
+              show-icon
+            />
+            <dl v-if="system.data" class="capabilities">
+              <div v-for="(label, key) in capabilityLabels" :key="key">
+                <dt>{{ label }}</dt>
+                <dd>
+                  <ElTag
+                    size="small"
+                    :type="
+                      system.data.capabilities[key] === 'available'
+                        ? 'success'
+                        : 'info'
+                    "
+                  >
+                    {{
+                      system.data.capabilities[key] === 'available'
+                        ? '可用'
+                        : '待接入'
+                    }}
+                  </ElTag>
+                </dd>
+              </div>
+            </dl>
+          </section>
+        </aside>
+      </div>
     </div>
 
-    <section id="player" class="panel" aria-labelledby="player-heading">
-      <div class="section-header">
-        <div>
-          <h2 id="player-heading">当前玩家</h2>
-          <p>
-            <strong>{{ player.nickname }}</strong> ·
-            <code>{{ player.player_id }}</code>
-          </p>
-        </div>
-        <ElButton :loading="loggingOut" @click="logout">退出登录</ElButton>
-      </div>
-      <ElAlert
-        v-if="playerNotice"
-        :title="playerNotice"
-        type="warning"
-        :closable="false"
-        show-icon
-      />
-    </section>
-    <PlayerInventory
-      id="inventory"
-      :key="sessionId"
+    <WeaponCatalog
+      v-show="activeView === 'catalog'"
+      id="catalog"
+      :active="activeView === 'catalog'"
       :player="player"
-      :weapons="catalog"
-      @updated="predictionSession.applyInventory"
-      @expired="predictionSession.expire"
+      :session-id="sessionId"
+      @loaded="catalog = $event"
+      @expired="expirePlayer"
     />
-    <HistoryPanel
-      :records="history.data"
-      :weapons="catalog"
-      :loading="history.loading"
-      :error="history.error"
-      @refresh="refreshHistory()"
-    />
-    <ModelEvaluation id="evaluation" />
+
+    <div v-show="activeView === 'player'" id="player" class="workspace-view">
+      <section class="panel" aria-labelledby="player-heading">
+        <div class="section-header">
+          <div>
+            <h1 id="player-heading" class="view-title" tabindex="-1">
+              玩家档案
+            </h1>
+            <p>
+              <strong>{{ player.nickname }}</strong> ·
+              <code>{{ player.player_id }}</code>
+            </p>
+          </div>
+          <ElButton :loading="loggingOut" @click="logout">退出登录</ElButton>
+        </div>
+        <ElAlert
+          v-if="playerNotice"
+          :title="playerNotice"
+          type="warning"
+          :closable="false"
+          show-icon
+        />
+      </section>
+      <nav class="view-switcher" aria-label="玩家档案导航">
+        <a
+          href="#player"
+          :aria-current="activeRoute === 'player' ? 'page' : undefined"
+          >我的库存</a
+        >
+        <a
+          href="#history"
+          :aria-current="activeRoute === 'history' ? 'page' : undefined"
+          >识别历史</a
+        >
+      </nav>
+      <PlayerInventory
+        v-show="activeRoute !== 'history'"
+        id="inventory"
+        :key="sessionId"
+        :player="player"
+        :weapons="catalog"
+        @updated="predictionSession.applyInventory"
+        @expired="predictionSession.expire"
+      />
+      <HistoryPanel
+        v-show="activeRoute === 'history'"
+        id="history"
+        :records="history.data"
+        :weapons="catalog"
+        :loading="history.loading"
+        :error="history.error"
+        @refresh="refreshHistory()"
+      />
+    </div>
+    <ModelEvaluation v-show="activeView === 'evaluation'" id="evaluation" />
   </main>
 </template>
