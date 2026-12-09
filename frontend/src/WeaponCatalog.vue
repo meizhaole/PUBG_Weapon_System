@@ -214,7 +214,7 @@ function deleteWeapon() {
 </script>
 
 <template>
-  <section class="panel catalog" aria-labelledby="catalog-heading">
+  <section class="panel" aria-labelledby="catalog-heading">
     <div class="section-header">
       <h1 id="catalog-heading" class="view-title" tabindex="-1">
         课程武器目录
