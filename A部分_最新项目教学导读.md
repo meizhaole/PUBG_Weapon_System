@@ -923,7 +923,7 @@ def predict_audio(
 ~~~powershell
 conda activate pubg-team
 python --version
-python -m uvicorn backend.main:app
+npm start
 ~~~
 
 ~~~powershell
@@ -933,7 +933,7 @@ npm.cmd --prefix frontend run dev
 第一次安装时按 `environment.yml` 准备 `pubg-team`（Python 3.12.7），其 pip 依赖来自 `requirements.txt`。已有环境需要同步依赖时运行 `conda env update -f environment.yml`。前端尚无依赖时在根目录运行 `npm.cmd --prefix frontend ci`。`frontend/package.json` 允许 Node `^20.19.0 || ^22.13.0 || >=24`，本次使用 Node v24.13.1、npm 11.8.0。留在 Conda `base` 时，本机 `python` 实际为 3.13.5，所以运行前应核对解释器路径和版本。
 
 - 在浏览器打开前端终端给出的地址，默认 [Vue](http://localhost:5173)。可独立打开 [Swagger UI](http://127.0.0.1:8000/docs) 查看 21 项操作，含占位路由。[系统状态](http://127.0.0.1:8000/api/v2/status)
-- 后端默认端口与 `frontend/vite.config.ts` 的代理目标一致。从 `backend/` 子目录启动时按照 README 加 `--app-dir ..`，使包导入仍从仓库根目录查找。
+- 后端默认端口与 `frontend/vite.config.ts` 的代理目标一致。`npm start` 从仓库根目录调用 Uvicorn。
 - `data/Arms.xlsx` 缺失时启动仍可继续，运行时目录可能为空。将课程表放到该路径，再重启。如果只是使用既有模型，部署所需的是模型配套文件和有效的上传 MP3。课程 CSV 和整套训练录音供复现训练与核验脚本使用。
 - 正式预测前确认 `models/best_model.joblib` 和 `models/feature_columns.json` 这两份配套文件存在。若尚未部署，在根目录执行下列复制命令。需要重训时按 `C_HANDOFF.md` 准备特征与评估，并部署新的一对产物。
 

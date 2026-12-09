@@ -31,12 +31,14 @@ flowchart LR
 
 依赖装好后，在两个 PowerShell 终端分别启动 FastAPI 和 Vue。
 
-**后端终端（`backend/`）**
+**后端终端（项目根目录）**
 
 ```powershell
 conda activate pubg-team
-python -m uvicorn backend.main:app --app-dir ..
+npm start
 ```
+
+`npm start` 使用当前终端的 Python。已激活装好项目依赖的 Conda 环境时，直接运行 `npm start` 即可。若 PowerShell 拦截 `npm.ps1`，可运行 `npm.cmd start`。停止后端时，在启动它的终端按 `Ctrl+C`。
 
 **前端终端（`frontend/`）**
 
