@@ -155,10 +155,6 @@ const percent = new Intl.NumberFormat('zh-CN', {
 </template>
 
 <style scoped>
-.evaluation {
-  margin-top: 18px;
-}
-
 table {
   min-width: 720px;
   font-variant-numeric: tabular-nums;
