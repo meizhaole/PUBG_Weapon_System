@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { ElAlert, ElButton, ElDialog } from 'element-plus';
+import { ElAlert, ElButton, ElDialog, ElOption, ElSelect } from 'element-plus';
 import 'element-plus/es/components/dialog/style/css';
+import 'element-plus/es/components/option/style/css';
+import 'element-plus/es/components/select/style/css';
 import { computed, onMounted, ref, watch } from 'vue';
 import { api, ApiError } from './api';
 import type { Player, Weapon, WeaponPatch, WeaponSortField } from './types';
@@ -23,6 +25,13 @@ const { state: catalog, run } = useRequestState<Weapon[]>({
 });
 const hasFireRate = computed(() =>
   catalog.data?.some((weapon) => typeof weapon.fire_rate === 'number'),
+);
+const categoryOptions = computed(() =>
+  [
+    ...new Set(
+      catalog.data?.flatMap(({ category }) => (category ? [category] : [])),
+    ),
+  ].sort((a, b) => a.localeCompare(b, 'zh-CN')),
 );
 
 function loadCatalog() {
@@ -47,6 +56,7 @@ watch(
 
 interface WeaponDraft {
   original: Weapon | null;
+  templateId: number | '';
   weaponId: number | '';
   name: string;
   damage: number | '';
@@ -62,6 +72,7 @@ const feedback = ref('');
 const draft = ref<WeaponDraft | null>(null);
 const deleteTarget = ref<Weapon | null>(null);
 const showManagement = computed(() => !!props.player && !denied.value);
+const lastCourseWeaponId = 6;
 const maxSafeInteger = Number.MAX_SAFE_INTEGER;
 const writeErrorHints = new Map([
   ['WEAPON_ID_CONFLICT', '请更换武器编号后重试。'],
@@ -93,14 +104,33 @@ watch(
 function editWeapon(weapon: Weapon | null) {
   operationError.value = '';
   feedback.value = '';
+  const highestCatalogId = catalog.data?.reduce(
+    (highest, { weapon_id: weaponId }) =>
+      Number.isSafeInteger(weaponId) ? Math.max(highest, weaponId) : highest,
+    lastCourseWeaponId,
+  );
   draft.value = {
     original: weapon,
-    weaponId: weapon?.weapon_id ?? '',
+    templateId: '',
+    weaponId:
+      weapon?.weapon_id ??
+      (highestCatalogId !== undefined && highestCatalogId < maxSafeInteger
+        ? highestCatalogId + 1
+        : ''),
     name: weapon?.weapon_name ?? '',
     damage: weapon?.damage ?? '',
     category: weapon?.category ?? '',
     fireRate: weapon?.fire_rate ?? '',
   };
+}
+
+function applyWeaponTemplate(weaponId: number) {
+  const form = draft.value;
+  const weapon = catalog.data?.find((entry) => entry.weapon_id === weaponId);
+  if (!form || form.original || !weapon) return;
+  form.category = weapon.category ?? '';
+  form.damage = weapon.damage ?? '';
+  form.fireRate = weapon.fire_rate ?? '';
 }
 
 function confirmDeletion(weapon: Weapon) {
@@ -355,9 +385,32 @@ function deleteWeapon() {
           {{
             draft.original
               ? '武器编号固定，清空选填项可移除该属性。'
-              : '编号 1–6 为课程保留，新增请选择未使用的编号。'
+              : `编号 1–${lastCourseWeaponId} 为课程保留，建议编号可修改。`
           }}
         </p>
+        <div
+          v-if="!draft.original && catalog.data?.length"
+          class="catalog-template"
+        >
+          <label for="catalog-weapon-template">套用现有武器参数（选填）</label>
+          <ElSelect
+            id="catalog-weapon-template"
+            v-model="draft.templateId"
+            class="catalog-select"
+            filterable
+            placeholder="按武器名称或类别查找"
+            :disabled="saving"
+            @change="applyWeaponTemplate"
+          >
+            <ElOption
+              v-for="weapon in catalog.data"
+              :key="weapon.weapon_id"
+              :label="`${weapon.weapon_name}${weapon.category ? ` · ${weapon.category}` : ''} · #${weapon.weapon_id}`"
+              :value="weapon.weapon_id"
+            />
+          </ElSelect>
+          <p class="inventory-empty">带入类别、伤害和射速，仍可手动调整。</p>
+        </div>
         <div class="player-form">
           <label>
             武器编号
@@ -366,7 +419,7 @@ function deleteWeapon() {
               class="player-field"
               name="weapon_id"
               type="number"
-              min="1"
+              :min="draft.original ? 1 : lastCourseWeaponId + 1"
               :max="maxSafeInteger"
               step="1"
               :disabled="saving"
@@ -384,6 +437,28 @@ function deleteWeapon() {
               required
             />
           </label>
+          <div class="catalog-category">
+            <label for="catalog-weapon-category">类别（选填）</label>
+            <ElSelect
+              id="catalog-weapon-category"
+              v-model="draft.category"
+              class="catalog-select"
+              filterable
+              allow-create
+              default-first-option
+              clearable
+              value-on-clear=""
+              placeholder="选择类别，或输入自定义类别后按回车"
+              :disabled="saving"
+            >
+              <ElOption
+                v-for="category in categoryOptions"
+                :key="category"
+                :label="category"
+                :value="category"
+              />
+            </ElSelect>
+          </div>
           <label>
             伤害（选填）
             <input
@@ -394,15 +469,6 @@ function deleteWeapon() {
               min="0"
               :max="maxSafeInteger"
               step="1"
-              :disabled="saving"
-            />
-          </label>
-          <label>
-            类别（选填）
-            <input
-              v-model="draft.category"
-              class="player-field"
-              name="category"
               :disabled="saving"
             />
           </label>
@@ -475,6 +541,33 @@ function deleteWeapon() {
 
 .catalog-editor .player-field {
   width: 100%;
+}
+
+.catalog-template,
+.catalog-category {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.catalog-template {
+  padding: 12px 14px;
+  border: 1px solid var(--edge);
+  border-left: 2px solid var(--accent);
+  background: linear-gradient(105deg, #2b271d, var(--recess));
+}
+
+.catalog-template label {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.catalog-category {
+  flex: 1 1 100%;
+}
+
+.catalog-select :deep(.el-select__wrapper) {
+  min-height: 38px;
 }
 
 .catalog-dialog-actions {
