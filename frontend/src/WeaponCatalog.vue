@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ElAlert, ElButton, ElDialog } from 'element-plus';
 import 'element-plus/es/components/dialog/style/css';
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { api, ApiError } from './api';
 import type { Player, Weapon, WeaponPatch, WeaponSortField } from './types';
 import { useRequestState } from './useRequestState';
@@ -17,6 +17,9 @@ const descending = ref(false);
 const { state: catalog, run } = useRequestState<Weapon[]>({
   preserveData: true,
 });
+const hasFireRate = computed(() =>
+  catalog.data?.some((weapon) => typeof weapon.fire_rate === 'number'),
+);
 
 function loadCatalog() {
   return run(() =>
@@ -24,11 +27,17 @@ function loadCatalog() {
   );
 }
 
-watch([sortBy, descending], loadCatalog, { immediate: true });
+onMounted(loadCatalog);
 watch(
   () => catalog.data,
   (weapons) => {
-    if (weapons) emit('loaded', weapons);
+    if (!weapons) return;
+    if (sortBy.value === 'fire_rate' && !hasFireRate.value) {
+      // 所有射速为空时，接口已按武器编号升序返回。
+      sortBy.value = 'weapon_id';
+      descending.value = false;
+    }
+    emit('loaded', weapons);
   },
 );
 
@@ -223,16 +232,16 @@ function deleteWeapon() {
     <div class="player-form">
       <label>
         排序字段
-        <select v-model="sortBy" class="player-field">
+        <select v-model="sortBy" class="player-field" @change="loadCatalog">
           <option value="weapon_id">编号</option>
           <option value="weapon_name">名称</option>
           <option value="damage">伤害</option>
-          <option value="fire_rate">射速</option>
+          <option v-if="hasFireRate" value="fire_rate">射速</option>
         </select>
       </label>
       <label>
         排序方向
-        <select v-model="descending" class="player-field">
+        <select v-model="descending" class="player-field" @change="loadCatalog">
           <option :value="false">升序</option>
           <option :value="true">降序</option>
         </select>
@@ -286,7 +295,7 @@ function deleteWeapon() {
             <th scope="col">名称</th>
             <th scope="col">伤害</th>
             <th scope="col">类别</th>
-            <th scope="col">射速</th>
+            <th v-if="hasFireRate" scope="col">射速</th>
             <th v-if="managing" scope="col">操作</th>
           </tr>
         </thead>
@@ -296,7 +305,7 @@ function deleteWeapon() {
             <th scope="row">{{ weapon.weapon_name }}</th>
             <td>{{ weapon.damage ?? '未录入' }}</td>
             <td>{{ weapon.category ?? '未录入' }}</td>
-            <td>{{ weapon.fire_rate ?? '未录入' }}</td>
+            <td v-if="hasFireRate">{{ weapon.fire_rate ?? '未录入' }}</td>
             <td v-if="managing" class="catalog-actions">
               <template v-if="Number.isSafeInteger(weapon.weapon_id)">
                 <ElButton
