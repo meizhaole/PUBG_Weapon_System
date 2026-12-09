@@ -16,6 +16,9 @@ const busy = ref(false);
 const error = ref('');
 const feedback = ref('');
 const maxAmmo = Number.MAX_SAFE_INTEGER;
+const selectedWeapon = computed(() =>
+  props.weapons?.find((weapon) => weapon.weapon_id === selectedWeaponId.value),
+);
 
 const rows = computed(() =>
   Object.entries(props.player.inventory).map(([id, amount]) => ({
@@ -38,6 +41,10 @@ watch(selectedWeaponId, (id) => {
   ammo.value = id === '' ? '' : (props.player.inventory[id] ?? 0);
 });
 
+watch(selectedWeapon, (weapon) => {
+  if (!weapon) selectedWeaponId.value = '';
+});
+
 async function perform(action: () => Promise<Inventory>, notice: string) {
   busy.value = true;
   feedback.value = '';
@@ -58,9 +65,7 @@ async function perform(action: () => Promise<Inventory>, notice: string) {
 }
 
 function save() {
-  const weapon = props.weapons?.find(
-    (item) => item.weapon_id === selectedWeaponId.value,
-  );
+  const weapon = selectedWeapon.value;
   const amount = ammo.value;
   if (
     !weapon ||
@@ -93,7 +98,7 @@ function remove(weaponId: number, name: string) {
 </script>
 
 <template>
-  <section class="panel player-panel" aria-labelledby="inventory-heading">
+  <section class="panel" aria-labelledby="inventory-heading">
     <div class="section-header">
       <h2 id="inventory-heading">我的库存</h2>
       <p>

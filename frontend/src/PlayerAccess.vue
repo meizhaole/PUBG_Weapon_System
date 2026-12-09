@@ -33,20 +33,10 @@ function fillDemoAccount(id: string) {
   error.value = '';
 }
 
-async function perform(action: () => Promise<void>) {
+async function submit() {
   busy.value = true;
   error.value = '';
   try {
-    await action();
-  } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : '请求失败。';
-  } finally {
-    busy.value = false;
-  }
-}
-
-async function submit() {
-  await perform(async () => {
     if (mode.value === 'register') {
       const created = await api.createPlayer({
         nickname: nickname.value,
@@ -63,8 +53,12 @@ async function submit() {
       password: password.value,
     });
     emit('login', player);
-  });
-  password.value = '';
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '请求失败。';
+  } finally {
+    busy.value = false;
+    password.value = '';
+  }
 }
 </script>
 

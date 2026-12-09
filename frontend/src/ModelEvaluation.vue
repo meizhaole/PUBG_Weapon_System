@@ -57,7 +57,7 @@ const percent = new Intl.NumberFormat('zh-CN', {
 </script>
 
 <template>
-  <section class="panel evaluation" aria-labelledby="evaluation-heading">
+  <section class="panel" aria-labelledby="evaluation-heading">
     <div class="section-header">
       <div>
         <h1 id="evaluation-heading" class="view-title" tabindex="-1">
