@@ -6,7 +6,11 @@ import { api, ApiError } from './api';
 import type { Player, Weapon, WeaponPatch, WeaponSortField } from './types';
 import { useRequestState } from './useRequestState';
 
-const props = defineProps<{ player: Player | null; sessionId: number }>();
+const props = defineProps<{
+  active: boolean;
+  player: Player | null;
+  sessionId: number;
+}>();
 const emit = defineEmits<{
   loaded: [weapons: Weapon[]];
   expired: [playerId: string, sessionId: number];
@@ -212,7 +216,9 @@ function deleteWeapon() {
 <template>
   <section class="panel catalog" aria-labelledby="catalog-heading">
     <div class="section-header">
-      <h2 id="catalog-heading">课程武器目录</h2>
+      <h1 id="catalog-heading" class="view-title" tabindex="-1">
+        课程武器目录
+      </h1>
       <div class="actions">
         <ElButton size="small" :loading="catalog.loading" @click="loadCatalog">
           刷新目录
@@ -333,7 +339,7 @@ function deleteWeapon() {
     </div>
 
     <ElDialog
-      :model-value="draft !== null || deleteTarget !== null"
+      :model-value="active && (draft !== null || deleteTarget !== null)"
       :title="
         deleteTarget ? '删除武器' : draft?.original ? '编辑武器' : '新增武器'
       "

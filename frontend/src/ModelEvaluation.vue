@@ -60,7 +60,9 @@ const percent = new Intl.NumberFormat('zh-CN', {
   <section class="panel evaluation" aria-labelledby="evaluation-heading">
     <div class="section-header">
       <div>
-        <h2 id="evaluation-heading">正式模型评估</h2>
+        <h1 id="evaluation-heading" class="view-title" tabindex="-1">
+          正式模型评估
+        </h1>
         <p>表中是正式测试集指标，演示模型按训练集交叉验证的 Macro F1 选定。</p>
       </div>
     </div>
@@ -135,6 +137,8 @@ const percent = new Intl.NumberFormat('zh-CN', {
             :key="figure"
             :src="figure"
             :alt="`${selectedExperiment} 的混淆矩阵`"
+            width="2240"
+            height="1920"
             loading="lazy"
             @error="failedFigure = figure"
           />
@@ -177,6 +181,7 @@ a {
 .evaluation-figure img {
   display: block;
   width: 100%;
+  height: auto;
   min-width: 560px;
   max-width: 850px;
   margin-inline: auto;

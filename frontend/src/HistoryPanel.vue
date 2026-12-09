@@ -37,7 +37,7 @@ function weaponSummary({
     :aria-busy="loading"
   >
     <div class="section-header">
-      <h2 id="history-heading">本人识别历史</h2>
+      <h2 id="history-heading" tabindex="-1">本人识别历史</h2>
       <ElButton size="small" :loading="loading" @click="$emit('refresh')">
         刷新历史
       </ElButton>
