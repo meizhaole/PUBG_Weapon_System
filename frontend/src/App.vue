@@ -419,16 +419,25 @@ onUnmounted(() => window.removeEventListener('hashchange', handleHashChange));
     />
 
     <div v-show="activeView === 'player'" id="player" class="workspace-view">
-      <section class="panel" aria-labelledby="player-heading">
+      <section class="panel player-profile" aria-labelledby="player-heading">
         <div class="section-header">
-          <div>
-            <h1 id="player-heading" class="view-title" tabindex="-1">
-              玩家档案
-            </h1>
-            <p>
-              <strong>{{ player.nickname }}</strong> ·
-              <code>{{ player.player_id }}</code>
-            </p>
+          <div class="player-profile-identity">
+            <span
+              class="player-avatar player-profile-avatar"
+              aria-hidden="true"
+            >
+              <img v-if="playerAvatar" :src="playerAvatar" alt="" />
+              <span v-else>{{ playerInitial }}</span>
+            </span>
+            <div>
+              <h1 id="player-heading" class="view-title" tabindex="-1">
+                玩家档案
+              </h1>
+              <p>
+                <strong>{{ player.nickname }}</strong> ·
+                <code>{{ player.player_id }}</code>
+              </p>
+            </div>
           </div>
           <ElButton :loading="loggingOut" @click="logout">退出登录</ElButton>
         </div>
@@ -439,19 +448,19 @@ onUnmounted(() => window.removeEventListener('hashchange', handleHashChange));
           :closable="false"
           show-icon
         />
+        <nav class="view-switcher" aria-label="玩家档案导航">
+          <a
+            href="#player"
+            :aria-current="activeRoute === 'player' ? 'page' : undefined"
+            >我的库存</a
+          >
+          <a
+            href="#history"
+            :aria-current="activeRoute === 'history' ? 'page' : undefined"
+            >识别历史</a
+          >
+        </nav>
       </section>
-      <nav class="view-switcher" aria-label="玩家档案导航">
-        <a
-          href="#player"
-          :aria-current="activeRoute === 'player' ? 'page' : undefined"
-          >我的库存</a
-        >
-        <a
-          href="#history"
-          :aria-current="activeRoute === 'history' ? 'page' : undefined"
-          >识别历史</a
-        >
-      </nav>
       <PlayerInventory
         v-show="activeRoute !== 'history'"
         id="inventory"

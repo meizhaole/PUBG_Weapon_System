@@ -454,6 +454,40 @@ h1 span {
   background: var(--panel);
 }
 
+.player-profile {
+  border-top-color: #9d7637;
+  background:
+    linear-gradient(112deg, #20221a 22%, #20221abb 66%, #27251950),
+    repeating-linear-gradient(135deg, #f0b95117 0 1px, transparent 1px 13px),
+    var(--recess);
+}
+
+.player-profile-identity {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: clamp(12px, 2vw, 22px);
+}
+
+.player-profile-identity p {
+  overflow-wrap: anywhere;
+}
+
+.player-profile-avatar {
+  flex-basis: clamp(52px, 6vw, 76px);
+  height: clamp(52px, 6vw, 76px);
+  border-radius: 3px;
+  box-shadow:
+    0 0 0 3px #151710,
+    0 0 0 4px #55523b;
+  font: 700 1.4rem var(--mono);
+}
+
+.player-profile .view-switcher {
+  padding-top: 12px;
+  border-top: 1px solid #52503e;
+}
+
 .audio-panel {
   border-top-color: #9d7637;
 }
