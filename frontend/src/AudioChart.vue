@@ -21,23 +21,40 @@ let chart: EChartsType | undefined;
 let resizeObserver: ResizeObserver | undefined;
 
 function render() {
-  chart?.setOption({
+  if (!chart || !container.value) return;
+  const theme = getComputedStyle(container.value);
+  const muted = theme.getPropertyValue('--muted').trim();
+  const edge = theme.getPropertyValue('--edge').trim();
+  const accent = theme.getPropertyValue('--accent').trim();
+  const axisStyle = {
+    axisLabel: { color: muted },
+    nameTextStyle: { color: muted },
+    splitLine: { lineStyle: { color: edge } },
+  };
+
+  chart.setOption({
     animation: false,
+    color: [accent],
     grid: { left: 56, top: 24, right: 16, bottom: 48 },
-    tooltip: { trigger: 'axis' },
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: theme.getPropertyValue('--panel').trim(),
+      borderColor: edge,
+      textStyle: { color: theme.getPropertyValue('--ink').trim() },
+    },
     xAxis: {
+      ...axisStyle,
       type: 'value',
       name: props.xLabel,
       nameLocation: 'middle',
       nameGap: 26,
     },
-    yAxis: { type: 'value', name: props.yLabel },
+    yAxis: { ...axisStyle, type: 'value', name: props.yLabel },
     series: [
       {
         type: 'line',
         data: props.points,
         showSymbol: false,
-        lineStyle: { color: '#246055' },
       },
     ],
   });
