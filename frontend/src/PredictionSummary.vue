@@ -48,9 +48,9 @@ const ownedAmmo = computed(() => {
             <dt>伤害</dt>
             <dd>{{ result.weapon.damage ?? '未录入' }}</dd>
           </div>
-          <div>
+          <div v-if="typeof result.weapon.fire_rate === 'number'">
             <dt>射速</dt>
-            <dd>{{ result.weapon.fire_rate ?? '未录入' }}</dd>
+            <dd>{{ result.weapon.fire_rate }}</dd>
           </div>
           <div v-if="inventory">
             <dt>当前玩家库存</dt>

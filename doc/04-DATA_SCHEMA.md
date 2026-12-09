@@ -12,7 +12,7 @@ V2.0 统一 Python、HTTP JSON 和前端 TypeScript 的字段结构。课程数�
 | `weapon_name` | `str` | 字符串 | 初始值来自 Excel `Name`，可更新为非空名称。 |
 | `damage` | `int \| None` | 整数或 `null` | 游戏伤害，初始值来自 Excel `Damage`。 |
 | `category` | `str \| None` | 字符串或 `null` | 项目为六条原始目录记录补充的游戏武器类别，目录管理可更新。 |
-| `fire_rate` | `float \| None` | 数字或 `null` | 游戏射速。课程 Excel 的 `FiringMode` 表示射击方式，导入时射速为空。录入合法数值后可比较排序。 |
+| `fire_rate` | `float \| None` | 数字或 `null` | 游戏射速。课程 Excel 的 `FiringMode` 表示射击方式，导入时射速为空。目录或库存的射速全部为空时隐藏该列，预测结果只显示已录入的射速。录入合法数值后可比较排序。 |
 
 课程 Excel 保留原始编号、名称和伤害。下表的类别由项目补充，依据 PUBG 官方武器分类。其他未录入属性保留空值，界面显示“未录入”。[突击步枪](https://pubg.com/en/game-info/weapons/ar)、[狙击步枪](https://pubg.com/en/game-info/weapons/sr)、[M249 的轻机枪分类](https://www.pubg.com/en/news/10874)
 

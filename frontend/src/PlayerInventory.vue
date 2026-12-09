@@ -24,6 +24,9 @@ const rows = computed(() =>
     weapon: props.weapons?.find((weapon) => weapon.weapon_id === Number(id)),
   })),
 );
+const hasFireRate = computed(() =>
+  rows.value.some((row) => typeof row.weapon?.fire_rate === 'number'),
+);
 const totalAmmo = computed(() =>
   rows.value.reduce((total, row) => total + BigInt(row.amount), 0n).toString(),
 );
@@ -160,7 +163,7 @@ function remove(weaponId: number, name: string) {
             <th scope="col">武器</th>
             <th scope="col">类别</th>
             <th scope="col">伤害</th>
-            <th scope="col">射速</th>
+            <th v-if="hasFireRate" scope="col">射速</th>
             <th scope="col">库存弹药</th>
             <th scope="col">操作</th>
           </tr>
@@ -172,7 +175,7 @@ function remove(weaponId: number, name: string) {
             </th>
             <td>{{ row.weapon?.category ?? '未录入' }}</td>
             <td>{{ row.weapon?.damage ?? '未录入' }}</td>
-            <td>{{ row.weapon?.fire_rate ?? '未录入' }}</td>
+            <td v-if="hasFireRate">{{ row.weapon?.fire_rate ?? '未录入' }}</td>
             <td>{{ row.amount }} 发</td>
             <td>
               <ElButton
