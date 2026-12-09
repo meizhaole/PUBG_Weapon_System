@@ -115,7 +115,7 @@ function loadCharts() {
 </script>
 
 <template>
-  <section class="panel" aria-labelledby="audio-heading">
+  <section class="panel audio-panel" aria-labelledby="audio-heading">
     <div class="section-header">
       <div>
         <h2 id="audio-heading">音频上传与分析</h2>
@@ -124,7 +124,7 @@ function loadCharts() {
     </div>
     <div class="upload-controls">
       <label for="audio-file" class="control-label">选择 MP3 文件</label>
-      <div class="actions">
+      <div class="upload-actions">
         <input
           id="audio-file"
           type="file"
@@ -156,8 +156,8 @@ function loadCharts() {
       字节
     </p>
 
-    <div class="analysis-group">
-      <div class="analysis-row">
+    <div class="analysis-group" role="group" aria-label="音频分析操作">
+      <div class="actions">
         <ElButton
           :disabled="!upload.data || (audioBusy && !prediction.loading)"
           :loading="prediction.loading"
@@ -165,59 +165,6 @@ function loadCharts() {
         >
           运行正式预测
         </ElButton>
-        <ElAlert
-          v-if="prediction.error"
-          :title="prediction.error"
-          type="warning"
-          :closable="false"
-          show-icon
-        />
-        <PredictionSummary
-          v-if="prediction.data"
-          :result="prediction.data"
-          :inventory="inventory"
-        />
-      </div>
-      <div class="analysis-row">
-        <div class="actions">
-          <ElSelect
-            v-model="featureSet"
-            aria-label="特征集合"
-            :disabled="audioBusy"
-            class="feature-select"
-          >
-            <ElOption label="基础特征" value="basic" />
-            <ElOption label="基础特征与 MFCC" value="basic_mfcc" />
-          </ElSelect>
-          <ElButton
-            :disabled="!upload.data || (audioBusy && !features.loading)"
-            :loading="features.loading"
-            @click="analyzeFeatures"
-          >
-            分析音频特征
-          </ElButton>
-        </div>
-        <ElAlert
-          v-if="features.error"
-          :title="features.error"
-          type="warning"
-          :closable="false"
-          show-icon
-        />
-        <template v-if="features.data">
-          <p>
-            特征集合 <code>{{ features.data.feature_set }}</code> ·
-            {{ Object.keys(features.data.features).length }} 维
-          </p>
-          <dl class="feature-list">
-            <div v-for="(value, key) in features.data.features" :key="key">
-              <dt>{{ key }}</dt>
-              <dd>{{ value }}</dd>
-            </div>
-          </dl>
-        </template>
-      </div>
-      <div class="analysis-row">
         <ElButton
           :disabled="!upload.data || (audioBusy && !charts.loading)"
           :loading="charts.loading"
@@ -225,28 +172,78 @@ function loadCharts() {
         >
           查看波形与频谱
         </ElButton>
-        <ElAlert
-          v-if="charts.error"
-          :title="charts.error"
-          type="warning"
-          :closable="false"
-          show-icon
-        />
-        <div v-if="charts.data" class="chart-grid">
-          <AudioChart
-            title="时域波形"
-            x-label="时间 (s)"
-            y-label="振幅"
-            :points="charts.data.waveform"
-          />
-          <AudioChart
-            title="单边幅度频谱"
-            x-label="频率 (Hz)"
-            y-label="幅度"
-            :points="charts.data.spectrum"
-          />
-        </div>
       </div>
+      <div class="actions">
+        <ElSelect
+          v-model="featureSet"
+          aria-label="特征集合"
+          :disabled="audioBusy"
+          class="feature-select"
+        >
+          <ElOption label="基础特征" value="basic" />
+          <ElOption label="基础特征与 MFCC" value="basic_mfcc" />
+        </ElSelect>
+        <ElButton
+          :disabled="!upload.data || (audioBusy && !features.loading)"
+          :loading="features.loading"
+          @click="analyzeFeatures"
+        >
+          分析音频特征
+        </ElButton>
+      </div>
+    </div>
+
+    <ElAlert
+      v-if="prediction.error"
+      :title="prediction.error"
+      type="warning"
+      :closable="false"
+      show-icon
+    />
+    <PredictionSummary
+      v-if="prediction.data"
+      :result="prediction.data"
+      :inventory="inventory"
+    />
+    <ElAlert
+      v-if="features.error"
+      :title="features.error"
+      type="warning"
+      :closable="false"
+      show-icon
+    />
+    <template v-if="features.data">
+      <p class="feature-summary">
+        特征集合 <code>{{ features.data.feature_set }}</code> ·
+        {{ Object.keys(features.data.features).length }} 维
+      </p>
+      <dl class="feature-list">
+        <div v-for="(value, key) in features.data.features" :key="key">
+          <dt>{{ key }}</dt>
+          <dd>{{ value }}</dd>
+        </div>
+      </dl>
+    </template>
+    <ElAlert
+      v-if="charts.error"
+      :title="charts.error"
+      type="warning"
+      :closable="false"
+      show-icon
+    />
+    <div v-if="charts.data" class="chart-grid">
+      <AudioChart
+        title="时域波形"
+        x-label="时间 (s)"
+        y-label="振幅"
+        :points="charts.data.waveform"
+      />
+      <AudioChart
+        title="单边幅度频谱"
+        x-label="频率 (Hz)"
+        y-label="幅度"
+        :points="charts.data.spectrum"
+      />
     </div>
   </section>
 </template>

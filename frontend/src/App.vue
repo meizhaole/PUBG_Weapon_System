@@ -149,47 +149,59 @@ onMounted(() => {
 </script>
 
 <template>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#overview">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span><strong>PUBG</strong><small>武器信息系统</small></span>
+      </a>
+      <nav class="section-nav" aria-label="工作区导航">
+        <a href="#audio">音频识别</a>
+        <a href="#catalog">武器目录</a>
+        <a href="#player">玩家档案</a>
+        <a href="#evaluation">模型评估</a>
+      </nav>
+      <a
+        class="api-status"
+        :class="{ 'is-online': system.data, 'is-offline': system.error }"
+        href="#system"
+      >
+        {{
+          system.error ? 'API 离线' : system.data ? 'API 在线' : '连接 API 中'
+        }}
+      </a>
+    </div>
+  </header>
+
   <main class="workspace">
-    <header class="masthead">
-      <div>
-        <p class="project-name">PUBG · 武器信息系统</p>
-        <h1>音频识别联调</h1>
+    <header id="overview" class="masthead">
+      <div class="hero-copy">
+        <h1>枪声<span>音频识别</span></h1>
+        <p>上传 MP3，匹配游戏武器目录，查看音频特征、波形与频谱。</p>
+        <a class="hero-action" href="#audio"
+          >开始识别 <span aria-hidden="true">→</span></a
+        >
       </div>
-      <p v-if="system.data" class="api-version">
-        API V{{ system.data.api_version }}
-      </p>
     </header>
 
-    <PlayerAccess
-      :model-value="player"
-      :notice="playerNotice"
-      @update:model-value="setPlayer"
-    />
-    <PlayerInventory
-      v-if="player"
-      :key="sessionId"
-      :player="player"
-      :weapons="catalog"
-      @updated="predictionSession.applyInventory"
-      @expired="predictionSession.expire"
-    />
-
     <div class="workspace-grid">
-      <div class="workflow">
-        <section class="panel" aria-labelledby="mock-heading">
+      <AudioWorkspace
+        id="audio"
+        :inventory="player?.inventory"
+        :session="predictionSession"
+      />
+
+      <aside class="support-panels" aria-label="识别诊断">
+        <section class="panel mock-panel" aria-labelledby="mock-heading">
           <div class="section-header">
             <div>
               <h2 id="mock-heading">模拟识别</h2>
-              <p>使用固定标签 <code>m4</code> 验证武器查库。</p>
+              <p>使用固定标签 <code>m4</code> 验证目录匹配。</p>
             </div>
-            <ElButton
-              type="primary"
-              :loading="mock.loading"
-              @click="predictMock"
-            >
-              运行模拟识别
-            </ElButton>
           </div>
+          <ElButton :loading="mock.loading" @click="predictMock">
+            运行模拟识别
+          </ElButton>
           <ElAlert
             v-if="mock.error"
             :title="mock.error"
@@ -204,53 +216,76 @@ onMounted(() => {
           />
         </section>
 
-        <AudioWorkspace
-          :inventory="player?.inventory"
-          :session="predictionSession"
-        />
-      </div>
-
-      <section class="panel" aria-labelledby="status-heading">
-        <div class="section-header">
-          <h2 id="status-heading">系统状态</h2>
-          <ElButton
-            size="small"
-            :loading="system.loading"
-            @click="runSystem(api.status)"
-          >
-            刷新
-          </ElButton>
-        </div>
-        <ElAlert
-          v-if="system.error"
-          :title="system.error"
-          type="error"
-          :closable="false"
-          show-icon
-        />
-        <dl v-if="system.data" class="capabilities">
-          <div v-for="(label, key) in capabilityLabels" :key="key">
-            <dt>{{ label }}</dt>
-            <dd>
-              <ElTag
-                :type="
-                  system.data.capabilities[key] === 'available'
-                    ? 'success'
-                    : 'info'
-                "
-              >
-                {{
-                  system.data.capabilities[key] === 'available'
-                    ? '可用'
-                    : '待接入'
-                }}
-              </ElTag>
-            </dd>
+        <section id="system" class="panel" aria-labelledby="status-heading">
+          <div class="section-header">
+            <div>
+              <h2 id="status-heading">系统状态</h2>
+              <p v-if="system.data" class="api-version">
+                API V{{ system.data.api_version }}
+              </p>
+            </div>
+            <ElButton
+              size="small"
+              :loading="system.loading"
+              @click="runSystem(api.status)"
+            >
+              刷新
+            </ElButton>
           </div>
-        </dl>
-      </section>
+          <ElAlert
+            v-if="system.error"
+            :title="system.error"
+            type="error"
+            :closable="false"
+            show-icon
+          />
+          <dl v-if="system.data" class="capabilities">
+            <div v-for="(label, key) in capabilityLabels" :key="key">
+              <dt>{{ label }}</dt>
+              <dd>
+                <ElTag
+                  size="small"
+                  :type="
+                    system.data.capabilities[key] === 'available'
+                      ? 'success'
+                      : 'info'
+                  "
+                >
+                  {{
+                    system.data.capabilities[key] === 'available'
+                      ? '可用'
+                      : '待接入'
+                  }}
+                </ElTag>
+              </dd>
+            </div>
+          </dl>
+        </section>
+      </aside>
+
+      <WeaponCatalog
+        id="catalog"
+        :player="player"
+        :session-id="sessionId"
+        @loaded="catalog = $event"
+        @expired="expirePlayer"
+      />
     </div>
 
+    <PlayerAccess
+      id="player"
+      :model-value="player"
+      :notice="playerNotice"
+      @update:model-value="setPlayer"
+    />
+    <PlayerInventory
+      v-if="player"
+      :key="sessionId"
+      :player="player"
+      :weapons="catalog"
+      @updated="predictionSession.applyInventory"
+      @expired="predictionSession.expire"
+    />
     <HistoryPanel
       :signed-in="player !== null"
       :records="history.data"
@@ -259,12 +294,6 @@ onMounted(() => {
       :error="history.error"
       @refresh="refreshHistory()"
     />
-    <WeaponCatalog
-      :player="player"
-      :session-id="sessionId"
-      @loaded="catalog = $event"
-      @expired="expirePlayer"
-    />
-    <ModelEvaluation />
+    <ModelEvaluation id="evaluation" />
   </main>
 </template>
