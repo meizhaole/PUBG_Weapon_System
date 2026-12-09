@@ -1,0 +1,7 @@
+{
+  "name": "pubg-weapon-system",
+  "private": true,
+  "scripts": {
+    "start": "python -m uvicorn backend.main:app"
+  }
+}
