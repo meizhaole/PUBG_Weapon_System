@@ -78,24 +78,11 @@ const photo = computed(() => {
       <figure v-if="photo" class="weapon-photo">
         <img
           :src="photo.image"
-          :alt="photo.reference ?? `${result.weapon?.weapon_name} 实物照片`"
+          :alt="`${result.weapon?.weapon_name} 游戏图鉴`"
           decoding="async"
         />
         <figcaption>
-          <p v-if="photo.reference">{{ photo.reference }}</p>
-          <a :href="photo.source" target="_blank" rel="noopener">{{
-            photo.credit
-          }}</a>
-          <span aria-hidden="true"> · </span>
-          <a
-            v-if="photo.licenseUrl"
-            :href="photo.licenseUrl"
-            target="_blank"
-            rel="noopener"
-            >{{ photo.license }}</a
-          >
-          <span v-else>{{ photo.license }}</span>
-          <span v-if="photo.changes"> · {{ photo.changes }}</span>
+          <a :href="photo.source" target="_blank" rel="noopener">PUBG Planet</a>
         </figcaption>
       </figure>
     </div>

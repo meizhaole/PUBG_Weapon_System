@@ -191,25 +191,11 @@ function editAmmo(weaponId: number) {
         :class="{ 'is-selected': selectedWeaponId === row.id }"
       >
         <figure v-if="row.photo" class="inventory-photo">
-          <img
-            :src="row.photo.image"
-            :alt="row.photo.reference ?? `${row.name} 实物照片`"
-          />
+          <img :src="row.photo.image" :alt="`${row.name} 游戏图鉴`" />
           <figcaption>
-            <span v-if="row.photo.reference">{{ row.photo.reference }} · </span>
-            <a :href="row.photo.source" target="_blank" rel="noopener">{{
-              row.photo.credit
-            }}</a>
-            <span aria-hidden="true"> · </span>
-            <a
-              v-if="row.photo.licenseUrl"
-              :href="row.photo.licenseUrl"
-              target="_blank"
-              rel="noopener"
-              >{{ row.photo.license }}</a
+            <a :href="row.photo.source" target="_blank" rel="noopener"
+              >PUBG Planet</a
             >
-            <span v-else>{{ row.photo.license }}</span>
-            <span v-if="row.photo.changes"> · {{ row.photo.changes }}</span>
           </figcaption>
         </figure>
         <div v-else class="inventory-photo-placeholder">暂无参考图片</div>
