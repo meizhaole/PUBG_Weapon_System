@@ -2,11 +2,13 @@
 
 import json
 import os
+from contextlib import closing
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from hashlib import pbkdf2_hmac
 from hmac import compare_digest
 from math import isfinite
+from operator import itemgetter
 from pathlib import Path
 from secrets import token_hex
 from tempfile import NamedTemporaryFile
@@ -123,8 +125,9 @@ class WeaponManager:
         weapons: dict[int, Weapon] = {}
         if not self._catalog_path.is_file():
             return weapons
-        workbook = load_workbook(self._catalog_path, read_only=True, data_only=True)
-        try:
+        with closing(
+            load_workbook(self._catalog_path, read_only=True, data_only=True)
+        ) as workbook:
             for weapon_id, name, damage in workbook.active.iter_rows(
                 min_row=2, max_col=3, values_only=True
             ):
@@ -137,8 +140,6 @@ class WeaponManager:
                     category = COURSE_CATEGORIES.get((weapon_id, name))
                     damage = damage if type(damage) is int and damage >= 0 else None
                     weapons[weapon_id] = Weapon(weapon_id, name, damage, category)
-        finally:
-            workbook.close()
         return weapons
 
     def list_weapons(
@@ -186,9 +187,7 @@ class WeaponManager:
                 weapon_id in COURSE_WEAPON_IDS
                 or weapon_id in self._weapons
                 or weapon_id in self.label_map.values()
-                or any(
-                    weapon_id in player.inventory for player in self._players.values()
-                )
+                or self._is_held(weapon_id)
                 or any(
                     record.get("weapon_id") == weapon_id
                     for record in self._state.get("history", [])
@@ -215,17 +214,20 @@ class WeaponManager:
         with self._lock:
             weapons = self._weapons.copy()
             del weapons[weapon_id]
-            if any(weapon_id in player.inventory for player in self._players.values()):
+            if self._is_held(weapon_id):
                 raise ValueError("仍有玩家持有该武器。")
             self._commit_weapons(weapons)
+
+    def _is_held(self, weapon_id: int) -> bool:
+        return any(weapon_id in player.inventory for player in self._players.values())
 
     @staticmethod
     def _restore_weapons(state: dict) -> dict[int, Weapon] | None:
         records = state.get("weapons")
-        if not isinstance(records, dict):
-            return None
-        if not records and state.get("weapons_initialized") is not True:
-            # 旧版本在缺少 Excel 时也可能写出空目录。
+        # 旧版本在缺少 Excel 时也可能写出空目录。
+        if not isinstance(records, dict) or (
+            not records and state.get("weapons_initialized") is not True
+        ):
             return None
 
         weapons = {}
@@ -234,20 +236,15 @@ class WeaponManager:
                 return None
             try:
                 weapon_id = int(key)
-                stored_id = record.get("weapon_id", weapon_id)
-                if (
-                    str(weapon_id) != key
-                    or type(stored_id) is not int
-                    or stored_id != weapon_id
-                ):
-                    return None
                 weapon = Weapon(
-                    weapon_id,
+                    record.get("weapon_id", weapon_id),
                     record.get("weapon_name"),
                     record.get("damage"),
                     record.get("category"),
                     record.get("fire_rate"),
                 )
+                if str(weapon_id) != key or weapon.weapon_id != weapon_id:
+                    return None
                 _validate_weapon(weapon)
             except ValueError:
                 return None
@@ -303,13 +300,10 @@ class WeaponManager:
             credentials = {
                 player_id: _make_credential(DEMO_PASSWORD) for player_id in players
             }
-            if len(stocked) == len(DEMO_STOCK):
-                self._commit_players(players, credentials, 3)
-            else:
-                # 缺少课程表时，留待素材就位后完成首次演示初始化。
-                self._players = players
-                self._credentials = credentials
-                self._next_player_seq = 3
+            # 缺少课程表时，留待素材就位后完成首次演示初始化。
+            self._commit_players(
+                players, credentials, 3, persist=len(stocked) == len(DEMO_STOCK)
+            )
 
     @staticmethod
     def _player_state(
@@ -330,19 +324,19 @@ class WeaponManager:
         players: dict[str, Player],
         credentials: dict[str, PlayerCredential],
         next_player_seq: int,
+        *,
+        persist: bool = True,
     ) -> None:
-        state = {
-            **self._state,
-            **self._player_state(players, credentials, next_player_seq),
-        }
-        state.setdefault("next_history_id", 1)
-        state.setdefault("history", [])
-        if "weapons" not in state and self._weapons:
-            state["weapons"] = {
-                weapon_id: asdict(weapon) for weapon_id, weapon in self._weapons.items()
+        if persist:
+            state = {
+                **self._state,
+                **self._player_state(players, credentials, next_player_seq),
             }
-        self._write_state(state)
-        self._state = state
+            state.setdefault("next_history_id", 1)
+            state.setdefault("history", [])
+            if "weapons" not in state and self._weapons:
+                state["weapons"] = self._serialize_weapons(self._weapons)
+            self._write_state(state)
         self._players = players
         self._credentials = credentials
         self._next_player_seq = next_player_seq
@@ -350,9 +344,7 @@ class WeaponManager:
     def _commit_weapons(self, weapons: dict[int, Weapon]) -> None:
         state = {
             **self._state,
-            "weapons": {
-                weapon_id: asdict(weapon) for weapon_id, weapon in weapons.items()
-            },
+            "weapons": self._serialize_weapons(weapons),
             "weapons_initialized": True,
         }
         if self._players and "players" not in state:
@@ -362,10 +354,14 @@ class WeaponManager:
                 )
             )
         self._write_state(state)
-        self._state = state
         self._weapons = weapons
 
+    @staticmethod
+    def _serialize_weapons(weapons: dict[int, Weapon]) -> dict:
+        return {weapon_id: asdict(weapon) for weapon_id, weapon in weapons.items()}
+
     def _write_state(self, state: dict) -> None:
+        """原子写盘成功后替换原始存档快照。"""
         self.state_path.parent.mkdir(parents=True, exist_ok=True)
         temporary_path = None
         try:
@@ -380,6 +376,7 @@ class WeaponManager:
         finally:
             if temporary_path is not None:
                 temporary_path.unlink(missing_ok=True)
+        self._state = state
 
     def add_player(self, nickname: str) -> Player:
         """由系统分配 2026 开头的玩家 ID。"""
@@ -437,8 +434,7 @@ class WeaponManager:
                 raise KeyError(weapon_id)
             player = self._players[player_id]
             inventory = {**player.inventory, weapon_id: ammo}
-            self._save_inventory(player, inventory)
-            return inventory.copy()
+            return self._save_inventory(player, inventory)
 
     def remove_inventory(self, player_id: str, weapon_id: int) -> dict[int, int]:
         with self._lock:
@@ -446,15 +442,18 @@ class WeaponManager:
             inventory = player.inventory.copy()
             if weapon_id in inventory:
                 del inventory[weapon_id]
-                self._save_inventory(player, inventory)
-            return inventory.copy()
+                return self._save_inventory(player, inventory)
+            return inventory
 
-    def _save_inventory(self, player: Player, inventory: dict[int, int]) -> None:
+    def _save_inventory(
+        self, player: Player, inventory: dict[int, int]
+    ) -> dict[int, int]:
         players = {
             **self._players,
             player.player_id: replace(player, inventory=inventory),
         }
         self._commit_players(players, self._credentials, self._next_player_seq)
+        return inventory.copy()
 
     def add_history(
         self, player_id: str, audio_file: str, dataset_label: str
@@ -486,16 +485,13 @@ class WeaponManager:
                 "next_history_id": history_id + 1,
             }
             self._write_state(state)
-            self._state = state
             return record.copy()
 
     def get_history(self, player_id: str) -> list[HistoryRecord]:
         with self._lock:
-            history = self._state.get("history", [])
-            records = (record for record in history if record["player_id"] == player_id)
-            return [
+            records = [
                 record.copy()
-                for record in sorted(
-                    records, key=lambda record: record["history_id"], reverse=True
-                )
+                for record in self._state.get("history", [])
+                if record["player_id"] == player_id
             ]
+            return sorted(records, key=itemgetter("history_id"), reverse=True)

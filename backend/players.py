@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi import Path as PathParam
 
-from .errors import NOT_IMPLEMENTED, ApiError
+from .errors import MISSING_WEAPON, NOT_IMPLEMENTED, ApiError, weapon_not_found
 from .schemas import (
     ErrorResponse,
     HistoryData,
@@ -23,7 +23,7 @@ SESSION_COOKIE = "pubg_session"
 API_PREFIX = "/api/v2"
 AUTH_ERRORS = {401: {"model": ErrorResponse}}
 OWNER_ERRORS = {**AUTH_ERRORS, 403: {"model": ErrorResponse}}
-INVENTORY_ERRORS = {**OWNER_ERRORS, 404: {"model": ErrorResponse}}
+INVENTORY_ERRORS = {**OWNER_ERRORS, **MISSING_WEAPON}
 
 router = APIRouter()
 PlayerId = Annotated[str, PathParam(pattern=PLAYER_ID_PATTERN)]
@@ -59,7 +59,7 @@ OwnedPlayer = Annotated[Player, Depends(owned_player)]
 
 def known_weapon(request: Request, weapon_id: int) -> int:
     if request.app.state.weapon_manager.get_weapon(weapon_id) is None:
-        raise ApiError(404, "WEAPON_NOT_FOUND", "找不到该武器。")
+        raise weapon_not_found()
     return weapon_id
 
 
@@ -139,7 +139,7 @@ def set_inventory(
     except KeyError as error:
         if error.args != (weapon_id,):
             raise
-        raise ApiError(404, "WEAPON_NOT_FOUND", "找不到该武器。") from error
+        raise weapon_not_found() from error
     return Success(data=inventory)
 
 

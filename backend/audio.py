@@ -36,6 +36,12 @@ def _audio_not_found() -> ApiError:
     return ApiError(404, "AUDIO_NOT_FOUND", "音频不存在或上传编号已失效。")
 
 
+def _audio_analysis_error(error: OSError | ValueError, fallback: str) -> ApiError:
+    if isinstance(error, OSError):
+        return ApiError(422, "AUDIO_READ_FAILED", "无法读取上传的音频。")
+    return ApiError(422, "INVALID_AUDIO", str(error) or fallback)
+
+
 def get_audio_filename(request: Request, audio_id: UUID) -> str:
     try:
         return request.app.state.audio_index[audio_id]
@@ -131,12 +137,8 @@ def analyze_audio(
         features = extract_features(str(path), body.feature_set)
     except NotImplementedError as error:
         raise ApiError(501, "NOT_IMPLEMENTED", "B 的音频特征提取尚未接入。") from error
-    except OSError as error:
-        raise ApiError(422, "AUDIO_READ_FAILED", "无法读取上传的音频。") from error
-    except ValueError as error:
-        raise ApiError(
-            422, "INVALID_AUDIO", str(error) or "无法分析此音频。"
-        ) from error
+    except (OSError, ValueError) as error:
+        raise _audio_analysis_error(error, "无法分析此音频。") from error
     return Success(data=FeatureData(feature_set=body.feature_set, features=features))
 
 
@@ -146,10 +148,6 @@ def audio_charts(path: AudioPath) -> Success[ChartData]:
         waveform, spectrum = get_audio_chart_points(
             str(path), max_points=MAX_AUDIO_CHART_POINTS
         )
-    except OSError as error:
-        raise ApiError(422, "AUDIO_READ_FAILED", "无法读取上传的音频。") from error
-    except ValueError as error:
-        raise ApiError(
-            422, "INVALID_AUDIO", str(error) or "无法生成音频图表。"
-        ) from error
+    except (OSError, ValueError) as error:
+        raise _audio_analysis_error(error, "无法生成音频图表。") from error
     return Success(data=ChartData(waveform=waveform, spectrum=spectrum))

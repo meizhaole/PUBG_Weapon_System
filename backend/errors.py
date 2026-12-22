@@ -10,12 +10,17 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from .schemas import ErrorInfo, ErrorResponse, FieldError
 
 NOT_IMPLEMENTED = {501: {"model": ErrorResponse, "description": "功能待接入"}}
+MISSING_WEAPON = {404: {"model": ErrorResponse}}
 
 
 class ApiError(HTTPException):
     def __init__(self, status_code: int, code: str, message: str) -> None:
         super().__init__(status_code, message)
         self.code = code
+
+
+def weapon_not_found() -> ApiError:
+    return ApiError(404, "WEAPON_NOT_FOUND", "找不到该武器。")
 
 
 def error_response(
