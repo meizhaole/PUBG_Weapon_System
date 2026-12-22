@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ElAlert, ElButton } from 'element-plus';
+import { ElButton } from 'element-plus';
 import { computed } from 'vue';
+import StatusAlert from './StatusAlert.vue';
 import type { HistoryRecord, Weapon } from './types';
 
 const props = defineProps<{
@@ -43,13 +44,7 @@ function weaponSummary({
       </ElButton>
     </div>
 
-    <ElAlert
-      v-if="error"
-      :title="error"
-      type="error"
-      :closable="false"
-      show-icon
-    />
+    <StatusAlert :title="error" />
     <p v-if="loading" class="history-hint" role="status">正在读取识别历史…</p>
     <p v-else-if="records?.length === 0" class="history-hint" role="status">
       暂无识别历史。成功完成一次正式预测后，记录会显示在这里。

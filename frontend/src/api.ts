@@ -66,6 +66,9 @@ function jsonBody(method: 'POST' | 'PUT' | 'PATCH', body: object): RequestInit {
   };
 }
 
+const playerPath = (playerId: string) =>
+  `/players/${encodeURIComponent(playerId)}`;
+
 export const api = {
   status: () => request<SystemStatus>('/status'),
   weapons({ sort_by: sortBy, descending }: WeaponSortOptions = {}) {
@@ -87,21 +90,18 @@ export const api = {
   createPlayer: (body: PlayerCreate) =>
     request<Player>('/players', jsonBody('POST', body)),
   inventory: (playerId: string) =>
-    request<Inventory>(`/players/${encodeURIComponent(playerId)}/inventory`),
+    request<Inventory>(`${playerPath(playerId)}/inventory`),
   history: (playerId: string) =>
-    request<HistoryRecord[]>(
-      `/players/${encodeURIComponent(playerId)}/history`,
-    ),
+    request<HistoryRecord[]>(`${playerPath(playerId)}/history`),
   saveInventory: (playerId: string, weaponId: number, body: InventoryUpdate) =>
     request<Inventory>(
-      `/players/${encodeURIComponent(playerId)}/inventory/${weaponId}`,
+      `${playerPath(playerId)}/inventory/${weaponId}`,
       jsonBody('PUT', body),
     ),
   removeInventory: (playerId: string, weaponId: number) =>
-    request<Inventory>(
-      `/players/${encodeURIComponent(playerId)}/inventory/${weaponId}`,
-      { method: 'DELETE' },
-    ),
+    request<Inventory>(`${playerPath(playerId)}/inventory/${weaponId}`, {
+      method: 'DELETE',
+    }),
   mockPrediction: () =>
     request<PredictionResponse>('/predictions/mock', { method: 'POST' }),
   prediction: (body: PredictionRequest) =>

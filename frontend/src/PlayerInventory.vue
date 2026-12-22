@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ElAlert, ElButton } from 'element-plus';
+import { ElButton } from 'element-plus';
 import { computed, nextTick, ref, watch } from 'vue';
 import { api, ApiError } from './api';
+import StatusAlert from './StatusAlert.vue';
 import type { Inventory, Player, Weapon } from './types';
 import { weaponPhotos } from './weaponPhotos';
 
@@ -172,13 +173,7 @@ function editAmmo(weaponId: number) {
       </ElButton>
     </form>
 
-    <ElAlert
-      v-if="error"
-      :title="error"
-      type="error"
-      :closable="false"
-      show-icon
-    />
+    <StatusAlert :title="error" />
     <p v-if="feedback" class="inventory-feedback" role="status">
       {{ feedback }}
     </p>

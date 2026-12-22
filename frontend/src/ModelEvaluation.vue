@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ElAlert, ElTag } from 'element-plus';
+import { ElTag } from 'element-plus';
 import { computed, ref } from 'vue';
 import metricsCsv from '../../outputs/formal/metrics.csv?raw';
+import StatusAlert from './StatusAlert.vue';
 
 const figures = import.meta.glob<string>(
   '../../outputs/formal/figures/*_confusion.png',
@@ -14,7 +15,9 @@ const scalarColumns =
 const [header, ...lines] = metricsCsv.trim().split(/\r?\n/);
 const rows = lines.map((line) => {
   const [name, featureSet, featureCount, ...scalarValues] = line.split(',', 9);
-  const metrics = scalarValues.slice(0, 4).map(Number);
+  const metrics = scalarValues
+    .slice(0, 4)
+    .map((value) => (value.trim() ? Number(value) : NaN));
   const count = Number(featureCount);
   const selected = scalarValues[5];
   if (
@@ -23,10 +26,7 @@ const rows = lines.map((line) => {
     !Number.isSafeInteger(count) ||
     count < 1 ||
     metrics.length !== 4 ||
-    scalarValues.slice(0, 4).some((value) => !value.trim()) ||
-    metrics.some(
-      (value) => !Number.isFinite(value) || value < 0 || value > 1,
-    ) ||
+    !metrics.every((value) => value >= 0 && value <= 1) ||
     (selected !== 'True' && selected !== 'False')
   )
     return null;
@@ -42,13 +42,14 @@ const selectedExperiment = ref(
     experiments[0]?.name ??
     '',
 );
-const figure = computed(
-  () =>
+const failedFigure = ref('');
+const figure = computed(() => {
+  const url =
     figures[
       `../../outputs/formal/figures/${selectedExperiment.value}_confusion.png`
-    ],
-);
-const failedFigure = ref('');
+    ];
+  return url === failedFigure.value ? undefined : url;
+});
 const percent = new Intl.NumberFormat('zh-CN', {
   style: 'percent',
   minimumFractionDigits: 2,
@@ -67,12 +68,10 @@ const percent = new Intl.NumberFormat('zh-CN', {
       </div>
     </div>
 
-    <ElAlert
+    <StatusAlert
       v-if="!experiments.length"
       title="无法读取正式评估指标，请检查交付的 metrics.csv。"
       type="warning"
-      :closable="false"
-      show-icon
     />
     <template v-else>
       <div class="table-scroll">
@@ -120,18 +119,11 @@ const percent = new Intl.NumberFormat('zh-CN', {
             </option>
           </select>
         </label>
-        <a
-          v-if="figure && failedFigure !== figure"
-          :href="figure"
-          target="_blank"
-          rel="noopener"
+        <a v-if="figure" :href="figure" target="_blank" rel="noopener"
           >查看矩阵原图</a
         >
       </div>
-      <figure
-        v-if="figure && failedFigure !== figure"
-        class="evaluation-figure"
-      >
+      <figure v-if="figure" class="evaluation-figure">
         <div class="table-scroll">
           <img
             :key="figure"
@@ -147,12 +139,10 @@ const percent = new Intl.NumberFormat('zh-CN', {
           纵轴是真实标签，横轴是预测标签。颜色表示同一真实类别内的预测比例。
         </figcaption>
       </figure>
-      <ElAlert
+      <StatusAlert
         v-else
         title="该实验的混淆矩阵图片无法读取。"
         type="warning"
-        :closable="false"
-        show-icon
       />
     </template>
   </section>

@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { ElAlert, ElButton, ElTag } from 'element-plus';
-import 'element-plus/es/components/alert/style/css';
+import { ElButton, ElTag } from 'element-plus';
 import 'element-plus/es/components/button/style/css';
 import 'element-plus/es/components/tag/style/css';
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
@@ -13,6 +12,7 @@ import ModelEvaluation from './ModelEvaluation.vue';
 import PlayerAccess from './PlayerAccess.vue';
 import PlayerInventory from './PlayerInventory.vue';
 import PredictionSummary from './PredictionSummary.vue';
+import StatusAlert from './StatusAlert.vue';
 import WeaponCatalog from './WeaponCatalog.vue';
 import type {
   Capability,
@@ -46,11 +46,9 @@ type WorkspaceRoute = keyof typeof routeHeadings;
 function readRoute(): WorkspaceRoute {
   const hash = window.location.hash.slice(1);
   if (hash === 'inventory') return 'player';
-  return (
-    (Object.keys(routeHeadings) as WorkspaceRoute[]).find(
-      (route) => route === hash,
-    ) ?? 'audio'
-  );
+  return Object.hasOwn(routeHeadings, hash)
+    ? (hash as WorkspaceRoute)
+    : 'audio';
 }
 
 const activeRoute = ref(readRoute());
@@ -340,13 +338,7 @@ onUnmounted(() => window.removeEventListener('hashchange', handleHashChange));
             <ElButton :loading="mock.loading" @click="predictMock">
               运行模拟识别
             </ElButton>
-            <ElAlert
-              v-if="mock.error"
-              :title="mock.error"
-              type="error"
-              :closable="false"
-              show-icon
-            />
+            <StatusAlert :title="mock.error" />
             <PredictionSummary
               v-if="mock.data"
               :result="mock.data"
@@ -375,13 +367,7 @@ onUnmounted(() => window.removeEventListener('hashchange', handleHashChange));
                 刷新
               </ElButton>
             </div>
-            <ElAlert
-              v-if="system.error"
-              :title="system.error"
-              type="error"
-              :closable="false"
-              show-icon
-            />
+            <StatusAlert :title="system.error" />
             <dl v-if="system.data" class="capabilities">
               <div v-for="(label, key) in capabilityLabels" :key="key">
                 <dt>{{ label }}</dt>
@@ -441,13 +427,7 @@ onUnmounted(() => window.removeEventListener('hashchange', handleHashChange));
           </div>
           <ElButton :loading="loggingOut" @click="logout">退出登录</ElButton>
         </div>
-        <ElAlert
-          v-if="playerNotice"
-          :title="playerNotice"
-          type="warning"
-          :closable="false"
-          show-icon
-        />
+        <StatusAlert :title="playerNotice" type="warning" />
         <nav class="view-switcher" aria-label="玩家档案导航">
           <a
             href="#player"

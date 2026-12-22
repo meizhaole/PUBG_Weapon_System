@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ElAlert, ElButton, ElDialog, ElOption, ElSelect } from 'element-plus';
+import { ElButton, ElDialog, ElOption, ElSelect } from 'element-plus';
 import 'element-plus/es/components/dialog/style/css';
 import 'element-plus/es/components/option/style/css';
 import 'element-plus/es/components/select/style/css';
 import { computed, onMounted, ref, watch } from 'vue';
 import { api, ApiError } from './api';
+import StatusAlert from './StatusAlert.vue';
 import type { Player, Weapon, WeaponPatch, WeaponSortField } from './types';
 import { useRequestState } from './useRequestState';
 
@@ -74,6 +75,22 @@ const deleteTarget = ref<Weapon | null>(null);
 const showManagement = computed(() => !!props.player && !denied.value);
 const lastCourseWeaponId = 6;
 const maxSafeInteger = Number.MAX_SAFE_INTEGER;
+const optionalNumberFields = [
+  {
+    key: 'damage',
+    name: 'damage',
+    label: '伤害',
+    step: 1,
+    max: maxSafeInteger,
+  },
+  {
+    key: 'fireRate',
+    name: 'fire_rate',
+    label: '射速',
+    step: 'any',
+    max: undefined,
+  },
+] as const;
 const writeErrorHints = new Map([
   ['WEAPON_ID_CONFLICT', '请更换武器编号后重试。'],
   ['WEAPON_IN_INVENTORY', '请由持有该武器的玩家先从各自库存中移除。'],
@@ -296,20 +313,8 @@ function deleteWeapon() {
         新增武器
       </ElButton>
     </div>
-    <ElAlert
-      v-if="denied"
-      :title="denied"
-      type="warning"
-      :closable="false"
-      show-icon
-    />
-    <ElAlert
-      v-if="catalog.error"
-      :title="catalog.error"
-      type="error"
-      :closable="false"
-      show-icon
-    />
+    <StatusAlert :title="denied" type="warning" />
+    <StatusAlert :title="catalog.error" />
     <p v-if="feedback" class="inventory-feedback" role="status">
       {{ feedback }}
     </p>
@@ -380,147 +385,132 @@ function deleteWeapon() {
       :close-on-press-escape="!saving"
       :before-close="closeOperation"
     >
-      <form v-if="draft" class="catalog-editor" @submit.prevent="saveWeapon">
-        <p class="inventory-empty">
-          {{
-            draft.original
-              ? '武器编号固定，清空选填项可移除该属性。'
-              : `编号 1–${lastCourseWeaponId} 为课程保留，建议编号可修改。`
-          }}
-        </p>
-        <div
-          v-if="!draft.original && catalog.data?.length"
-          class="catalog-template"
-        >
-          <label for="catalog-weapon-template">套用现有武器参数（选填）</label>
-          <ElSelect
-            id="catalog-weapon-template"
-            v-model="draft.templateId"
-            class="catalog-select"
-            filterable
-            placeholder="按武器名称或类别查找"
-            :disabled="saving"
-            @change="applyWeaponTemplate"
+      <component
+        :is="draft ? 'form' : 'div'"
+        v-if="draft || deleteTarget"
+        class="catalog-editor"
+        @submit.prevent="saveWeapon"
+      >
+        <template v-if="draft">
+          <p class="inventory-empty">
+            {{
+              draft.original
+                ? '武器编号固定，清空选填项可移除该属性。'
+                : `编号 1–${lastCourseWeaponId} 为课程保留，建议编号可修改。`
+            }}
+          </p>
+          <div
+            v-if="!draft.original && catalog.data?.length"
+            class="catalog-template"
           >
-            <ElOption
-              v-for="weapon in catalog.data"
-              :key="weapon.weapon_id"
-              :label="`${weapon.weapon_name}${weapon.category ? ` · ${weapon.category}` : ''} · #${weapon.weapon_id}`"
-              :value="weapon.weapon_id"
-            />
-          </ElSelect>
-          <p class="inventory-empty">带入类别、伤害和射速，仍可手动调整。</p>
-        </div>
-        <div class="player-form">
-          <label>
-            武器编号
-            <input
-              v-model.number="draft.weaponId"
-              class="player-field"
-              name="weapon_id"
-              type="number"
-              :min="draft.original ? 1 : lastCourseWeaponId + 1"
-              :max="maxSafeInteger"
-              step="1"
-              :disabled="saving"
-              :readonly="!!draft.original"
-              required
-            />
-          </label>
-          <label>
-            武器名称
-            <input
-              v-model="draft.name"
-              class="player-field"
-              name="weapon_name"
-              :disabled="saving"
-              required
-            />
-          </label>
-          <div class="catalog-category">
-            <label for="catalog-weapon-category">类别（选填）</label>
+            <label for="catalog-weapon-template"
+              >套用现有武器参数（选填）</label
+            >
             <ElSelect
-              id="catalog-weapon-category"
-              v-model="draft.category"
+              id="catalog-weapon-template"
+              v-model="draft.templateId"
               class="catalog-select"
               filterable
-              allow-create
-              default-first-option
-              clearable
-              value-on-clear=""
-              placeholder="选择类别，或输入自定义类别后按回车"
+              placeholder="按武器名称或类别查找"
               :disabled="saving"
+              @change="applyWeaponTemplate"
             >
               <ElOption
-                v-for="category in categoryOptions"
-                :key="category"
-                :label="category"
-                :value="category"
+                v-for="weapon in catalog.data"
+                :key="weapon.weapon_id"
+                :label="`${weapon.weapon_name}${weapon.category ? ` · ${weapon.category}` : ''} · #${weapon.weapon_id}`"
+                :value="weapon.weapon_id"
               />
             </ElSelect>
+            <p class="inventory-empty">带入类别、伤害和射速，仍可手动调整。</p>
           </div>
-          <label>
-            伤害（选填）
-            <input
-              v-model.number="draft.damage"
-              class="player-field"
-              name="damage"
-              type="number"
-              min="0"
-              :max="maxSafeInteger"
-              step="1"
-              :disabled="saving"
-            />
-          </label>
-          <label>
-            射速（选填）
-            <input
-              v-model.number="draft.fireRate"
-              class="player-field"
-              name="fire_rate"
-              type="number"
-              min="0"
-              step="any"
-              :disabled="saving"
-            />
-          </label>
-        </div>
-        <ElAlert
-          v-if="operationError"
-          :title="operationError"
-          type="error"
-          :closable="false"
-          show-icon
-        />
+          <div class="player-form">
+            <label>
+              武器编号
+              <input
+                v-model.number="draft.weaponId"
+                class="player-field"
+                name="weapon_id"
+                type="number"
+                :min="draft.original ? 1 : lastCourseWeaponId + 1"
+                :max="maxSafeInteger"
+                step="1"
+                :disabled="saving"
+                :readonly="!!draft.original"
+                required
+              />
+            </label>
+            <label>
+              武器名称
+              <input
+                v-model="draft.name"
+                class="player-field"
+                name="weapon_name"
+                :disabled="saving"
+                required
+              />
+            </label>
+            <div class="catalog-category">
+              <label for="catalog-weapon-category">类别（选填）</label>
+              <ElSelect
+                id="catalog-weapon-category"
+                v-model="draft.category"
+                class="catalog-select"
+                filterable
+                allow-create
+                default-first-option
+                clearable
+                value-on-clear=""
+                placeholder="选择类别，或输入自定义类别后按回车"
+                :disabled="saving"
+              >
+                <ElOption
+                  v-for="category in categoryOptions"
+                  :key="category"
+                  :label="category"
+                  :value="category"
+                />
+              </ElSelect>
+            </div>
+            <label v-for="field in optionalNumberFields" :key="field.key">
+              {{ field.label }}（选填）
+              <input
+                v-model.number="draft[field.key]"
+                class="player-field"
+                :name="field.name"
+                type="number"
+                min="0"
+                :max="field.max"
+                :step="field.step"
+                :disabled="saving"
+              />
+            </label>
+          </div>
+        </template>
+        <template v-else-if="deleteTarget">
+          <p>
+            确定删除 {{ deleteTarget.weapon_name }}（编号
+            {{ deleteTarget.weapon_id }}）？
+          </p>
+          <p class="inventory-empty">
+            任何玩家的库存仍持有该武器时，服务器会拒绝删除，包括弹药为零的库存项。
+          </p>
+        </template>
+        <StatusAlert :title="operationError" />
         <div class="actions catalog-dialog-actions">
           <ElButton :disabled="saving" @click="closeOperation">取消</ElButton>
-          <ElButton native-type="submit" type="primary" :loading="saving"
+          <ElButton
+            v-if="draft"
+            native-type="submit"
+            type="primary"
+            :loading="saving"
             >保存武器</ElButton
           >
-        </div>
-      </form>
-      <div v-else-if="deleteTarget" class="catalog-editor">
-        <p>
-          确定删除 {{ deleteTarget.weapon_name }}（编号
-          {{ deleteTarget.weapon_id }}）？
-        </p>
-        <p class="inventory-empty">
-          任何玩家的库存仍持有该武器时，服务器会拒绝删除，包括弹药为零的库存项。
-        </p>
-        <ElAlert
-          v-if="operationError"
-          :title="operationError"
-          type="error"
-          :closable="false"
-          show-icon
-        />
-        <div class="actions catalog-dialog-actions">
-          <ElButton :disabled="saving" @click="closeOperation">取消</ElButton>
-          <ElButton type="danger" :loading="saving" @click="deleteWeapon"
+          <ElButton v-else type="danger" :loading="saving" @click="deleteWeapon"
             >确认删除</ElButton
           >
         </div>
-      </div>
+      </component>
     </ElDialog>
   </section>
 </template>

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ElAlert, ElButton } from 'element-plus';
+import { ElButton } from 'element-plus';
 import { ref } from 'vue';
 import { api } from './api';
+import StatusAlert from './StatusAlert.vue';
 import type { Player } from './types';
 
 defineProps<{ notice: string; restoring: boolean }>();
@@ -68,22 +69,14 @@ async function submit() {
       {{ mode === 'login' ? '玩家登录' : '创建玩家' }}
     </h2>
 
-    <ElAlert
-      v-if="error || notice"
-      :title="error || notice"
-      :type="error ? 'error' : 'warning'"
-      :closable="false"
-      show-icon
-    />
+    <StatusAlert :title="error || notice" :type="error ? 'error' : 'warning'" />
 
     <p v-if="restoring" role="status">正在检查登录状态…</p>
     <template v-else>
-      <ElAlert
+      <StatusAlert
         v-if="createdPlayerId"
         :title="`创建成功，玩家编号 ${createdPlayerId}。请使用刚设置的密码登录。`"
         type="success"
-        :closable="false"
-        show-icon
       />
       <form class="player-form" @submit.prevent="submit">
         <label v-if="mode === 'login'">

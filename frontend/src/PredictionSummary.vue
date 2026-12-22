@@ -7,9 +7,25 @@ const props = defineProps<{
   result: PredictionResponse;
   inventory?: Inventory;
 }>();
-const ownedAmmo = computed(() => {
-  const weaponId = props.result.weapon?.weapon_id;
-  return weaponId === undefined ? undefined : props.inventory?.[weaponId];
+const weaponDetails = computed(() => {
+  const { weapon } = props.result;
+  if (!weapon) return [];
+
+  const details = [
+    { label: '武器 ID', value: weapon.weapon_id },
+    { label: '类别', value: weapon.category ?? '未录入' },
+    { label: '伤害', value: weapon.damage ?? '未录入' },
+  ];
+  if (typeof weapon.fire_rate === 'number')
+    details.push({ label: '射速', value: weapon.fire_rate });
+  if (props.inventory) {
+    const ammo = props.inventory[weapon.weapon_id];
+    details.push({
+      label: '当前玩家库存',
+      value: ammo === undefined ? '未持有' : `剩余 ${ammo} 发`,
+    });
+  }
+  return details;
 });
 const photo = computed(() => {
   const { prediction, weapon } = props.result;
@@ -43,32 +59,10 @@ const photo = computed(() => {
               <code>{{ result.prediction.label }}</code>
             </dd>
           </div>
-          <template v-if="result.weapon">
-            <div>
-              <dt>武器 ID</dt>
-              <dd>{{ result.weapon.weapon_id }}</dd>
-            </div>
-            <div>
-              <dt>类别</dt>
-              <dd>{{ result.weapon.category ?? '未录入' }}</dd>
-            </div>
-            <div>
-              <dt>伤害</dt>
-              <dd>{{ result.weapon.damage ?? '未录入' }}</dd>
-            </div>
-            <div v-if="typeof result.weapon.fire_rate === 'number'">
-              <dt>射速</dt>
-              <dd>{{ result.weapon.fire_rate }}</dd>
-            </div>
-            <div v-if="inventory">
-              <dt>当前玩家库存</dt>
-              <dd>
-                {{
-                  ownedAmmo === undefined ? '未持有' : `剩余 ${ownedAmmo} 发`
-                }}
-              </dd>
-            </div>
-          </template>
+          <div v-for="{ label, value } in weaponDetails" :key="label">
+            <dt>{{ label }}</dt>
+            <dd>{{ value }}</dd>
+          </div>
           <div v-if="result.prediction.confidence !== null">
             <dt>置信度</dt>
             <dd>{{ result.prediction.confidence }}</dd>

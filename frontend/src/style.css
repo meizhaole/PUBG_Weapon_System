@@ -454,8 +454,12 @@ h1 span {
   background: var(--panel);
 }
 
-.player-profile {
+.player-profile,
+.audio-panel {
   border-top-color: #9d7637;
+}
+
+.player-profile {
   background:
     linear-gradient(112deg, #20221a 22%, #20221abb 66%, #27251950),
     repeating-linear-gradient(135deg, #f0b95117 0 1px, transparent 1px 13px),
@@ -488,28 +492,16 @@ h1 span {
   border-top: 1px solid #52503e;
 }
 
-.audio-panel {
-  border-top-color: #9d7637;
-}
-
 .section-header,
-.actions,
-.capabilities > div,
-.feature-list > div {
+.actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px 12px;
 }
 
-.section-header,
-.capabilities > div,
-.feature-list > div {
+.section-header {
   justify-content: space-between;
-}
-
-.section-header,
-.actions {
-  flex-wrap: wrap;
 }
 
 h2 {
@@ -551,7 +543,11 @@ h2::before {
 
 .capabilities > div,
 .feature-list > div {
+  display: flex;
   min-height: 31px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 12px;
   padding: 6px 0;
   border-top: 1px solid var(--edge);
   color: var(--muted);
