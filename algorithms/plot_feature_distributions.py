@@ -3,7 +3,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import pandas as pd
 
-project_dir = Path(__file__).resolve().parent
+project_dir = Path(__file__).resolve().parents[1]
 train = pd.read_csv(project_dir / "outputs" / "features" / "train_basic_mfcc.csv")
 labels = ("ak", "m4", "m24")
 

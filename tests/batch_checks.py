@@ -8,8 +8,7 @@ from unittest.mock import patch
 import numpy as np
 import soundfile as sf
 
-import audio_features
-import batch_extract
+from algorithms import audio_features, batch_extract
 
 
 class BatchChecks(unittest.TestCase):

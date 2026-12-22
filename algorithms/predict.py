@@ -11,9 +11,9 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from audio_features import extract_features, feature_extractor_signature
+from .audio_features import extract_features, feature_extractor_signature
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 PREDICTION_PENDING = "C 的正式预测尚未接入。"
 LOGGER = logging.getLogger(__name__)
 

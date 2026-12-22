@@ -7,8 +7,8 @@
 | 负责人 | 文件 | 交接内容 |
 | --- | --- | --- |
 | A · 界面、信息管理与联调 | `frontend/`、`backend/`、`config/label_map.json` | 维护 Vue 页面和 FastAPI 接口。调用 B、C 的接口，负责玩家登录页、武器和玩家管理、库存、历史及状态管理。 |
-| B · 音频与特征 | `audio_features.py` | 给 A 交付波形和频谱坐标以及 Matplotlib 绘图函数，给 C 交付特征函数、批量特征表和提取配置。 |
-| C · 训练、评估与预测 | `train.py`、`predict.py` | 交付训练流水线、评估结果、模型文件和有序特征元数据，给 A 提供单文件预测。 |
+| B · 音频与特征 | `algorithms/audio_features.py`、`algorithms/batch_extract.py`、`algorithms/plot_feature_distributions.py` | 给 A 交付波形和频谱坐标以及 Matplotlib 绘图函数，给 C 交付特征函数、批量特征表和提取配置。 |
+| C · 训练、评估与预测 | `algorithms/train.py`、`algorithms/predict.py` | 交付训练流水线、评估结果、模型文件和有序特征元数据，给 A 提供单文件预测。 |
 
 ~~~mermaid
 flowchart LR
@@ -33,7 +33,7 @@ Vue 通过 FastAPI 验证玩家登录、库存增改删、网页上传、音频�
 | Vue 上传 | FastAPI 临时落盘，通过上传返回的 `audio_id` 查找同一文件并把路径传给 B、C。 | 当前 FastAPI 进程存续期间有效，正常关闭时清理。 |
 | B、C 脚本或批量处理 | 调用方从项目根目录拼接路径，区分 `gun_sound_train/` 和 `gun_sound_test/`。 | 课程录音保存在 `data/gun_sound_v2/`。 |
 
-组内用项目相对路径交接同一段录音，例如 `data/gun_sound_v2/gun_sound_test/kar_0m_center_0552.mp3`。根目录脚本可用 `Path(__file__).resolve().parent` 获取项目位置。上传时，A 在进程内用 `audio_id` 索引清理后的原始文件名，供页面展示与成功识别后写入历史。
+组内用项目相对路径交接同一段录音，例如 `data/gun_sound_v2/gun_sound_test/kar_0m_center_0552.mp3`。`algorithms/` 和 `scripts/` 内的模块用 `Path(__file__).resolve().parents[1]` 定位项目根目录。上传时，A 在进程内用 `audio_id` 索引清理后的原始文件名，供页面展示与成功识别后写入历史。
 
 ### 课程演示的音频选择
 
@@ -43,7 +43,7 @@ Vue 通过 FastAPI 验证玩家登录、库存增改删、网页上传、音频�
 
 ## 3. B 的 Python 接口
 
-以下是 `audio_features.py` 的 Python 接口。
+以下是 `algorithms/audio_features.py` 的 Python 接口。
 
 ### 绘图
 

@@ -18,7 +18,7 @@ from fastapi import Request
 from fastapi.testclient import TestClient
 from openpyxl import Workbook
 
-from audio_features import BASIC_FEATURE_COLUMNS
+from algorithms.audio_features import BASIC_FEATURE_COLUMNS
 from backend.audio import get_audio_filename
 from backend.errors import ApiError
 from backend.main import create_app
@@ -40,7 +40,7 @@ class ApiTests(unittest.TestCase):
             workbook.active.append((index, name, 40))
         workbook.save(self.project_dir / "data" / "Arms.xlsx")
         workbook.close()
-        self.enterContext(patch("predict.ROOT", self.project_dir))
+        self.enterContext(patch("algorithms.predict.ROOT", self.project_dir))
         self.enterContext(patch.dict("os.environ", {"PUBG_CATALOG_ADMIN_IDS": ""}))
         self.app = create_app(self.project_dir)
         self.client = self.enterContext(

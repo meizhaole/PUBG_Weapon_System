@@ -12,8 +12,8 @@ import numpy as np
 import pandas as pd
 from sklearn.dummy import DummyClassifier
 
-import predict
-from audio_features import feature_extractor_signature
+from algorithms import predict
+from algorithms.audio_features import feature_extractor_signature
 
 
 class ModelChecks(unittest.TestCase):

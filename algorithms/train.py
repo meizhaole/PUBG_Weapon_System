@@ -30,7 +30,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from threadpoolctl import threadpool_limits
 
-from audio_features import (
+from .audio_features import (
     BASIC_FEATURE_COLUMNS,
     FeatureSet,
     feature_extractor_signature,
@@ -80,7 +80,7 @@ COURSE_LABELS = frozenset(
     ]
 )
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 SEED = 2026
 
 

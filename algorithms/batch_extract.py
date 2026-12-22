@@ -6,9 +6,9 @@ from tempfile import TemporaryDirectory
 
 import pandas as pd
 
-from audio_features import extract_features, feature_extractor_signature
+from .audio_features import extract_features, feature_extractor_signature
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def extract_directory(audio_dir, output_csv, feature_set="basic", limit=None):

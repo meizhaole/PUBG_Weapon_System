@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from audio_features import BASIC_FEATURE_COLUMNS, feature_extractor_signature
-from train import run, sha256
+from algorithms.audio_features import BASIC_FEATURE_COLUMNS, feature_extractor_signature
+from algorithms.train import run, sha256
 
 
 class TrainingInputChecks(unittest.TestCase):

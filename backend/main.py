@@ -9,7 +9,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, FastAPI
 
-from predict import is_prediction_available
+from algorithms.predict import is_prediction_available
 
 from .audio import router as audio_router
 from .errors import register_error_handlers

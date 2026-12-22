@@ -7,8 +7,13 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Request, UploadFile
 
-from audio_features import extract_features, get_audio_chart_points
-from predict import PREDICTION_PENDING, PredictionResult, mock_prediction, predict_mp3
+from algorithms.audio_features import extract_features, get_audio_chart_points
+from algorithms.predict import (
+    PREDICTION_PENDING,
+    PredictionResult,
+    mock_prediction,
+    predict_mp3,
+)
 
 from .errors import NOT_IMPLEMENTED, ApiError
 from .players import session_player

@@ -9,14 +9,14 @@ import matplotlib.pyplot as plt
 import numpy as np
 from openpyxl import Workbook
 
-from audio_features import (
+from algorithms.audio_features import (
     BASIC_FEATURE_COLUMNS,
     extract_features,
     get_audio_chart_points,
     plot_audio,
 )
+from algorithms.predict import mock_prediction, predict_mp3
 from backend.weapon_manager import WeaponManager
-from predict import mock_prediction, predict_mp3
 
 
 class InterfaceTests(unittest.TestCase):
@@ -43,7 +43,7 @@ class InterfaceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "input.mp3"
             path.write_bytes(b"placeholder")
-            with patch("predict.ROOT", Path(directory)):
+            with patch("algorithms.predict.ROOT", Path(directory)):
                 result = predict_mp3(str(path))
         self.assertFalse(result["ok"])
         self.assertIsNone(result["model_name"])
@@ -54,7 +54,9 @@ class InterfaceTests(unittest.TestCase):
         time_axis = np.arange(4096) / sample_rate
         samples = np.sin(2 * np.pi * 1000 * time_axis)
 
-        with patch("audio_features._load_audio", return_value=(samples, sample_rate)):
+        with patch(
+            "algorithms.audio_features._load_audio", return_value=(samples, sample_rate)
+        ):
             waveform, spectrum = plot_audio("sample.mp3")
             self.addCleanup(plt.close, waveform)
             self.addCleanup(plt.close, spectrum)
@@ -67,7 +69,7 @@ class InterfaceTests(unittest.TestCase):
 
     def test_audio_chart_points_match_figures(self):
         samples = np.array([0.0, 1.0, 0.0, -1.0], dtype=np.float32)
-        with patch("audio_features._load_audio", return_value=(samples, 4)):
+        with patch("algorithms.audio_features._load_audio", return_value=(samples, 4)):
             waveform, spectrum = get_audio_chart_points("sample.mp3")
             waveform_fig, spectrum_fig = plot_audio("sample.mp3")
             self.addCleanup(plt.close, waveform_fig)
@@ -83,7 +85,10 @@ class InterfaceTests(unittest.TestCase):
 
     def test_audio_chart_points_reject_nonfinite_values(self):
         with (
-            patch("audio_features._load_audio", return_value=(np.array([np.nan]), 4)),
+            patch(
+                "algorithms.audio_features._load_audio",
+                return_value=(np.array([np.nan]), 4),
+            ),
             self.assertRaises(ValueError),
         ):
             get_audio_chart_points("sample.mp3")

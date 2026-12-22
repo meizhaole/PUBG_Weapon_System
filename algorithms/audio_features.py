@@ -263,7 +263,7 @@ def feature_extractor_signature() -> str:
 
 if __name__ == "__main__":
     audio_path = str(
-        Path(__file__).resolve().parent
+        Path(__file__).resolve().parents[1]
         / "data/gun_sound_v2/gun_sound_test/m4_0m_center_0366.mp3"
     )
 
