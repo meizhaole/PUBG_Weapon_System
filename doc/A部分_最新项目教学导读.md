@@ -1,7 +1,8 @@
 # A部分_最新项目教学导读
 
 **阅读对象**　负责管理系统、前端与整体联调的成员 A（潘大人），以及接手逐步教学和答辩辅导的 GPT。  
-**核对日期**　2026-12-08。业务源码基准为本地 `main` 的 `5a353c8`（补齐武器历史持久化与查询）。文件路径均相对于 `PUBG_Weapon_System/`。数据示例注明来自课程文件、本轮实测或单独构造的测试。  
+**核对日期**　2026-12-08。业务源码基准为本地 `main` 的 `5a353c8`（补齐武器历史持久化与查询）。本文的功能进度和实测数据对应当时的快照，源码路径和复现命令按现行目录列出。文件路径均相对于 `PUBG_Weapon_System/`。数据示例注明来自课程文件、本轮实测或单独构造的测试。
+
 **课程场景**　使用 PUBG 游戏录音做声音分类，并将预测标签与虚拟武器目录、当前玩家的虚拟库存关联。
 
 | 想先回答的问题 | 对应章节 |
@@ -47,12 +48,12 @@ flowchart LR
 | 成员 | 负责范围 | 给其他成员的交付 |
 | --- | --- | --- |
 | A（潘大人） | `frontend/`、`backend/`、`config/label_map.json`。负责目录和库存、玩家注册登录与会话、后端路由、网页交互、标签到虚拟装备目录的映射、历史及整体验收。 | 把上传的 MP3 转成本进程可读路径交给 B、C。把算法返回的坐标、特征或原始标签转换为网页所需的 HTTP 响应，并按当前玩家上下文显示库存。 |
-| B | `audio_features.py`、`batch_extract.py`、`plot_feature_distributions.py` 所代表的音频读取、图表、单条与批量特征工作。 | A 使用波形和频谱坐标、特征字典。C 使用同一 `extract_features()`、训练／测试特征表和提取清单。 |
-| C | `train.py`、`predict.py` 及正式模型核验、评估产物。 | A 调用 `predict_mp3(path)` 做真实分类，可调用 `mock_prediction()` 调试界面。部署时成对复制模型与特征元数据。C 保留课程原始标签，A 负责标签与目录展示的关联。 |
+| B | `algorithms/audio_features.py`、`algorithms/batch_extract.py`、`algorithms/plot_feature_distributions.py` 所代表的音频读取、图表、单条与批量特征工作。 | A 使用波形和频谱坐标、特征字典。C 使用同一 `extract_features()`、训练／测试特征表和提取清单。 |
+| C | `algorithms/train.py`、`algorithms/predict.py` 及正式模型核验、评估产物。 | A 调用 `predict_mp3(path)` 做真实分类，可调用 `mock_prediction()` 调试界面。部署时成对复制模型与特征元数据。C 保留课程原始标签，A 负责标签与目录展示的关联。 |
 
 ### 1.2 当前目录与逐文件职责
 
-树中未展开逐条录音、依赖包和缓存。评估目录中同构的报表按文件名模式合并，足以定位任一类交付产物。
+下图按现行目录归档位置展示快照涉及的文件，文件职责按当时的快照说明。树中省略逐条录音、依赖包和缓存，评估目录中同构的报表按文件名模式合并。
 
 ```text
 PUBG_Weapon_System/
@@ -60,18 +61,16 @@ PUBG_Weapon_System/
 ├── .gitignore                         忽略本地课程数据、内部指引、运行存档与工具生成内容
 ├── README.md                          项目入口、安装启动、演示账号、测试与交接索引
 ├── TODO.md                            小组任务状态，历史父项尚未完成
-├── A_TODO.md                          2026-12-06 的 A 验收和后续计划，部分实现描述已过期
-├── C_HANDOFF.md                       基线与正式模型的训练、部署及预测契约
-├── 正式模型交接结果.md                 固定训练快照、指标、样本结果及复核方法
-├── 音频模块说明.md                     B 的特征、批量表、图表教学和个人环境示例
 ├── environment.yml                    pubg-team、Python 3.12.7 与 pip 依赖入口
 ├── requirements.txt                   音频、模型、Excel、HTTP 和回归依赖
-├── audio_features.py                  单段音频解码、图表、基础特征和 MFCC
-├── batch_extract.py                   从训练／测试 MP3 批量导出特征、错误 CSV 和提取清单
-├── plot_feature_distributions.py       读训练特征表，绘制比较类别的箱线图
-├── train.py                           校验数据来源、交叉验证、训练、导出评估和模型
-├── predict.py                         加载并校验模型对、单 MP3 预测、固定模拟
-├── verify_handoff.py                  临时部署模型，对照批量特征、单条特征和推理结果
+├── algorithms/
+│   ├── audio_features.py              单段音频解码、图表、基础特征和 MFCC
+│   ├── batch_extract.py               从训练／测试 MP3 批量导出特征、错误 CSV 和提取清单
+│   ├── plot_feature_distributions.py   读训练特征表，绘制比较类别的箱线图
+│   ├── train.py                       校验数据来源、交叉验证、训练、导出评估和模型
+│   └── predict.py                     加载并校验模型对、单 MP3 预测、固定模拟
+├── scripts/
+│   └── verify_handoff.py              临时部署模型，对照批量特征、单条特征和推理结果
 ├── backend/
 │   ├── __init__.py                    Python 包标记
 │   ├── main.py                        应用工厂、生命周期、路由装配、状态能力
@@ -123,7 +122,11 @@ PUBG_Weapon_System/
 │   ├── 02-INTERFACE.md               A/B/C 分工、Python 接口、课程要求转述和验收
 │   ├── 03-API.md                     HTTP 路由、状态、请求响应和异常
 │   ├── 04-DATA_SCHEMA.md             课程标签和管理、HTTP 数据结构
-│   └── 05-项目文件说明.md             组内文件导航，早于最近的历史提交
+│   ├── 05-项目文件说明.md             组内文件导航
+│   ├── A_TODO.md                      A 验收和后续计划
+│   ├── C_HANDOFF.md                   基线与正式模型的训练、部署及预测契约
+│   ├── 正式模型交接结果.md             固定训练快照、指标、样本结果及复核方法
+│   └── 音频模块说明.md                 B 的特征、批量表和图表说明
 ├── tests/
 │   ├── api_checks.py                  HTTP、会话、库存、目录快照及历史管理层回归
 │   ├── batch_checks.py                提取器指纹、清单与失败重跑检查
@@ -172,7 +175,7 @@ PUBG_Weapon_System/
 | 作业第 4 页，见同节 | 识别结果与**当前玩家**库存匹配。使用同一 `m4` 识别结果对比有库存和无库存的账号，说明识别结果、目录数据和玩家库存如何在界面组合。零弹药时仍持有。 |
 | 初始提交 `3cb8b89:INTERFACE.md` 历史规范的课程要求转述 | 历史保留账号、音频文件名、预测类别和识别时间。当前管理层可记录这些字段，课堂 Vue→HTTP→历史端到端仍待接。`history_id` 和 `weapon_id` 是项目数据契约中的关联字段。 |
 
-武器总目录的增改删、排序与重启恢复列在小组 TODO。`A_TODO.md` 明确把排序字段和方向、编辑身份、删除对库存的影响、是否要全体玩家列表列为待核对教师原文事项。答辩时可以说明管理需求和设计备选，教师未确认的规则避免表述成硬性评分项。
+武器总目录的增改删、排序与重启恢复列在小组 TODO。`doc/A_TODO.md` 明确把排序字段和方向、编辑身份、删除对库存的影响、是否要全体玩家列表列为待核对教师原文事项。答辩时可以说明管理需求和设计备选，教师未确认的规则避免表述成硬性评分项。
 
 ### 2.3 可以展示的拓展与评分证据
 
@@ -201,12 +204,12 @@ PUBG_Weapon_System/
 
 | 文档位置 | 核对后的口径 |
 | --- | --- |
-| `A_TODO.md` 第 2 步及 `doc/02-INTERFACE.md` 第 5 节 | 旧文把 `WeaponManager.add_history()`、`get_history()` 当作待接占位。`5a353c8` 已实现这两个管理层方法，并在 `TODO.md` 勾选子项和新增回归。 |
+| `doc/A_TODO.md` 第 2 步及 `doc/02-INTERFACE.md` 第 5 节 | 旧文把 `WeaponManager.add_history()`、`get_history()` 当作待接占位。`5a353c8` 已实现这两个管理层方法，并在 `TODO.md` 勾选子项和新增回归。 |
 | `README.md`、`doc/01-入门指南.md`、`doc/02-INTERFACE.md`、`doc/03-API.md` | 这些文档中“历史待接”用于 HTTP 和 Vue 时仍成立。至今 `history: pending`；`GET /players/{player_id}/history` 返回 `501`。正式预测后自动写入仍属计划。 |
 | `doc/04-DATA_SCHEMA.md` 历史规则 | “成功正式预测在关联玩家后保存原始标签”“同一 MP3 每次识别分别获得编号”是期望工作流。当前仅直接调用管理层方法才触发历史记录和编号，网页实际识别不触发写入。 |
 | `doc/04-DATA_SCHEMA.md` 标签配置 | 文档描述 `config/label_map.json` 中的 `label_map`。源码直接将整个 JSON 对象作为映射读取，其根对象直接出现 `"m4": 2` 等键值。 |
 | `doc/05-项目文件说明.md` | `state.json` 的历史状态已用于 `WeaponManager` 业务层；继续将其理解为 HTTP 尚未接入即可。该文档的目录导航未列全五个测试文件和最新产物，完整路径见第 1 节。 |
-| `音频模块说明.md` 环境和脚本示例 | `D:\PUBG\...\.venv`、Python 3.11.9、旧依赖版本和旧测试数来自早期 B 工作机。现行环境为 `pubg-team`、Python 3.12.7；批量脚本接收 `--audio-root`、`--output`、`--feature-set`。当前仓库交付的是 `*_basic_mfcc.csv`；旧文还引用未随本次源码快照提供的 `*_basic.csv`、特征分布 PNG。 |
+| `doc/音频模块说明.md` 环境和脚本示例 | `D:\PUBG\...\.venv`、Python 3.11.9、旧依赖版本和旧测试数来自早期 B 工作机。现行环境为 `pubg-team`、Python 3.12.7；批量脚本接收 `--audio-root`、`--output`、`--feature-set`。当前仓库交付的是 `*_basic_mfcc.csv`；旧文还引用未随本次源码快照提供的 `*_basic.csv`、特征分布 PNG。 |
 | 初始提交 README、老任务记录 | Streamlit 属历史版本，`9296e7d` 已移除入口和依赖。现行启动从 `backend/main.py` 和 `frontend/src/main.ts` 进入。 |
 
 答辩时先说明 A 已完成玩家、库存、音频和正式预测的接口与页面联调，然后交代识别历史做到管理层持久化，后续还要把预测、本人 HTTP 查询和历史展示连起来。
@@ -277,7 +280,7 @@ class HistoryRecord(TypedDict):
 
 `get_weapon_by_label(label)` 先查整数映射，再查当前目录。`dbs` 等库外预测仍是有效原始标签，其 `weapon` 为 `null`。`nogun` 也是有效类别，Vue 会提示“未识别到枪声”。没有 Excel 时，已有标签映射也可能查不到对应条目。
 
-正式训练的 `train.py:COURSE_LABELS` 要求训练集和测试集均包含下列 38 类。六个目录标签只是 A 的界面查库映射；其余类别仍参与训练和评估。
+正式训练的 `algorithms/train.py:COURSE_LABELS` 要求训练集和测试集均包含下列 38 类。六个目录标签只是 A 的界面查库映射；其余类别仍参与训练和评估。
 
 ~~~text
 ak, aug, awm, dbs, deagle, dp, g36c, gro, k2, kar, m16, m24, m249,
@@ -647,7 +650,7 @@ export default defineConfig({
 ### 6.5 当前界面的功能边界
 
 - `types.ts` 已声明六字段的 `HistoryRecord` 与 `WeaponPatch`，可作为后续实现参照。当前 `api.ts` 没有历史查询或目录写入方法，页面没有历史组件、玩家列表或目录增改删/排序控件。状态栏将能力值 `pending` 显示为“待接入”。
-- 历史查询页的设计见 `A_TODO.md` 第 4 步。那是未完成方案，最新 `WeaponManager` 已能读写识别历史，但当前正式预测路由尚未调用历史写入，历史 HTTP 路由仍为 501。调用链到该路由即结束。
+- 历史查询页的设计见 `doc/A_TODO.md` 第 4 步。那是未完成方案，最新 `WeaponManager` 已能读写识别历史，但当前正式预测路由尚未调用历史写入，历史 HTTP 路由仍为 501。调用链到该路由即结束。
 - 页面允许访客上传、分析和正式预测。系统状态中正式预测能力为 `pending` 时，按钮依旧依据上传状态和忙碌状态启用，调用之后显示后端返回的缺模型提示。一个显示“可用”的状态也只体现能力检查结论，正式分析还会受到指定音频和模型校验的影响。
 - README 所记载的 Playwright 浏览器验收为既有记录。本次前端静态与构建验证见运行章节。
 
@@ -740,14 +743,14 @@ flowchart LR
 
 | 真实签名与文件 | 输入 | 输出与调用方 |
 | --- | --- | --- |
-| `audio_features.py: plot_audio(audio_path: str) -> tuple[Figure, Figure]` | 本地 MP3 路径 | Matplotlib 的波形 `Figure` 和单边幅度频谱 `Figure`，供 Python 端绘图或保存。调用方用完关闭图对象。 |
-| `audio_features.py: get_audio_chart_points(audio_path: str, *, max_points: int \| None = None) -> tuple[list[tuple[float, float]], list[tuple[float, float]]]` | 文件路径及可选的每个序列点数上限，设上限时至少为 4 | 波形为 `(秒, 振幅)`，频谱为 `(赫兹, FFT 幅值)`。`backend/audio.py:audio_charts()` 将每个序列上限设为 4096，HTTP JSON 中元组序列化为数组。 |
-| `audio_features.py: extract_features(audio_path: str, feature_set: FeatureSet = "basic") -> dict[str, float]` | 文件路径和 `basic` / `basic_mfcc` | 特征名到有限浮点值的字典。`analyze_audio()`、`batch_extract.py:extract_directory()` 和 `predict.py:predict_mp3()` 都复用此函数。 |
-| `audio_features.py: feature_extractor_signature() -> str` | 无 | 基础列常量和指定解码/分帧/特征函数的 AST 序列化摘要，供批量清单、训练和预测核对。绘图代码不参与计算。 |
+| `algorithms/audio_features.py: plot_audio(audio_path: str) -> tuple[Figure, Figure]` | 本地 MP3 路径 | Matplotlib 的波形 `Figure` 和单边幅度频谱 `Figure`，供 Python 端绘图或保存。调用方用完关闭图对象。 |
+| `algorithms/audio_features.py: get_audio_chart_points(audio_path: str, *, max_points: int \| None = None) -> tuple[list[tuple[float, float]], list[tuple[float, float]]]` | 文件路径及可选的每个序列点数上限，设上限时至少为 4 | 波形为 `(秒, 振幅)`，频谱为 `(赫兹, FFT 幅值)`。`backend/audio.py:audio_charts()` 将每个序列上限设为 4096，HTTP JSON 中元组序列化为数组。 |
+| `algorithms/audio_features.py: extract_features(audio_path: str, feature_set: FeatureSet = "basic") -> dict[str, float]` | 文件路径和 `basic` / `basic_mfcc` | 特征名到有限浮点值的字典。`analyze_audio()`、`algorithms/batch_extract.py:extract_directory()` 和 `algorithms/predict.py:predict_mp3()` 都复用此函数。 |
+| `algorithms/audio_features.py: feature_extractor_signature() -> str` | 无 | 基础列常量和指定解码/分帧/特征函数的 AST 序列化摘要，供批量清单、训练和预测核对。绘图代码不参与计算。 |
 
 `_load_audio()` 用 SoundFile 读 `float32` 音频，对声道取平均，保留文件采样率。绘图用整段波形的实数 FFT。坐标超过上限时保留首尾及各分段的最小、最大值。提特征另走分帧，帧长 2048、帧移 512，极短样本尾部补零，较长音频尾端不足一帧部分跳过。基础 10 列依次为 `duration`、`rms_mean`、`rms_std`、`zcr_mean`、`zcr_std`、`spectral_centroid_mean`、`spectral_centroid_std`、`spectral_bandwidth_mean`、`spectral_bandwidth_std`、`spectral_rolloff_mean`。`basic_mfcc` 加 13 个 MFCC 系数各自的均值和标准差，共 36 列，名称自 `mfcc_01_mean`、`mfcc_01_std` 排到 `mfcc_13_mean`、`mfcc_13_std`。`01` 对应首个系数 C0。
 
-`audio_features.py` 中从采样点计算两组坐标的源码如下。
+`algorithms/audio_features.py` 中从采样点计算两组坐标的源码如下。
 
 ~~~python
 def _audio_chart_axes(
@@ -760,7 +763,7 @@ def _audio_chart_axes(
     return time_axis, samples, frequencies, magnitude
 ~~~
 
-`audio_features.py` 中 `extract_features()` 的 MFCC 分支原文如下。
+`algorithms/audio_features.py` 中 `extract_features()` 的 MFCC 分支原文如下。
 
 ~~~python
     if feature_set == "basic_mfcc":
@@ -806,16 +809,16 @@ ak_0m_center_0000.mp3,ak,0m,center,3.944489795918367,0.05639434978365898,-351.94
 
 | 真实签名与文件 | 行为 |
 | --- | --- |
-| `predict.py: predict_mp3(audio_path: str) -> PredictionResult` | 基于项目根 `models/` 内配套产物读取本地 MP3，返回 `ok/label/confidence/model_name/error`。标签保留原串，查库交给 A。 |
-| `predict.py: mock_prediction() -> PredictionResult` | 固定 `ok=True, label="m4", confidence=None, model_name="mock", error=None`。直接用于 UI/查表联调。 |
-| `predict.py: is_prediction_available() -> bool` | 调用 `_load()` 验证是否可读取并配对，支撑状态接口。当前代码每次调用加载。 |
-| `train.py: train(feature_set: FeatureSet = "basic") -> None` | 跑指定特征组的课程 CSV 基线。 |
-| `train.py: run(train_path, test_path, output, source="course_csv", group_column=None, feature_set=None, extractor_config=None)` | 校验数据，训练多个配置，写网格搜索、审计、逐分类指标、混淆矩阵、预测与模型，返回实验指标列表。正式来源为 `audio_reextracted`。 |
+| `algorithms/predict.py: predict_mp3(audio_path: str) -> PredictionResult` | 基于项目根 `models/` 内配套产物读取本地 MP3，返回 `ok/label/confidence/model_name/error`。标签保留原串，查库交给 A。 |
+| `algorithms/predict.py: mock_prediction() -> PredictionResult` | 固定 `ok=True, label="m4", confidence=None, model_name="mock", error=None`。直接用于 UI/查表联调。 |
+| `algorithms/predict.py: is_prediction_available() -> bool` | 调用 `_load()` 验证是否可读取并配对，支撑状态接口。当前代码每次调用加载。 |
+| `algorithms/train.py: train(feature_set: FeatureSet = "basic") -> None` | 跑指定特征组的课程 CSV 基线。 |
+| `algorithms/train.py: run(train_path, test_path, output, source="course_csv", group_column=None, feature_set=None, extractor_config=None)` | 校验数据，训练多个配置，写网格搜索、审计、逐分类指标、混淆矩阵、预测与模型，返回实验指标列表。正式来源为 `audio_reextracted`。 |
 
 `PredictionResult` 是 Python `TypedDict`，正式与模拟共用。`confidence` 是预测类别对应的模型概率，可为 `None`。这个值是单条预测输出，测试集准确率另见评估表。由于置信度未经校准，答辩不要把单例 `1.0` 解释为对所有录音的确定性。
 
 ~~~python
-# predict.py
+# algorithms/predict.py
 class PredictionResult(TypedDict):
     ok: bool
     label: str | None
@@ -824,7 +827,7 @@ class PredictionResult(TypedDict):
     error: str | None
 ~~~
 
-`predict.py:_load()` 校验元数据结构、正式来源、有序特征列、特征提取器 SHA-256 和模型文件 SHA-256，再用 `joblib.load(BytesIO(model_bytes))` 加载，核对模型的特征数及列名顺序。`predict_mp3()` 用 B 提取指定组后按列名构造一行 Pandas DataFrame。下面是实际推理核心，外层还检查文件、缺列、有限数值、空标签和概率范围。
+`algorithms/predict.py:_load()` 校验元数据结构、正式来源、有序特征列、特征提取器 SHA-256 和模型文件 SHA-256，再用 `joblib.load(BytesIO(model_bytes))` 加载，核对模型的特征数及列名顺序。`predict_mp3()` 用 B 提取指定组后按列名构造一行 Pandas DataFrame。下面是实际推理核心，外层还检查文件、缺列、有限数值、空标签和概率范围。
 
 ~~~python
         row = pd.DataFrame(
@@ -847,8 +850,8 @@ A 通过 `prediction_response()` 返回 `{"data":{"prediction":{...},"weapon":..
 
 ### 答辩所需的模型训练口径
 
-- `batch_extract.py:main()` 输出两份重新提取的特征 CSV、两份失败记录及 `feature_config.json`。其中 `feature_set`、`extractor_sha256`、`train_sha256`、`test_sha256` 绑定同批表和提取器。
-- `train.py:run()` 对正式数据核对摘要、课程 38 类、每类至少三条训练样本及每折类别覆盖。默认训练内样本级三折分层验证，随机种子 2026；有可靠来源组时另支持 `--group-column`。`X` 按声学列白名单取值，`y` 是 `weapon`。文件名、距离、方向和标签编号不会进入 `X`。
+- `algorithms/batch_extract.py:main()` 输出两份重新提取的特征 CSV、两份失败记录及 `feature_config.json`。其中 `feature_set`、`extractor_sha256`、`train_sha256`、`test_sha256` 绑定同批表和提取器。
+- `algorithms/train.py:run()` 对正式数据核对摘要、课程 38 类、每类至少三条训练样本及每折类别覆盖。默认训练内样本级三折分层验证，随机种子 2026；有可靠来源组时另支持 `--group-column`。`X` 按声学列白名单取值，`y` 是 `weapon`。文件名、距离、方向和标签编号不会进入 `X`。
 - KNN 将 `StandardScaler` 与分类器放在同一 Pipeline，训练折内拟合缩放。随机森林使用 `RandomForestClassifier`。`GridSearchCV` 按训练内 Macro F1 选参，并选出展示模型，然后在原测试集报告指标。正式样本训练 1317 条、测试 878 条，均覆盖 38 类，B 的批量处理失败记录为空。原始录音来源组未确认，因此不能从这些指标推断跨录音来源泛化水平。
 - `outputs/course_baseline/metrics.csv` 记录预制课程 CSV 的基线。选中 `RandomForest_basic` 的测试准确率 68.00%、Macro F1 56.78%。网页正式预测使用重新提取的产物，`_load()` 会拒绝 `source="course_csv"`。
 
@@ -892,7 +895,7 @@ sequenceDiagram
 2. **创建玩家**。`PlayerAccess.vue:submit()` 的注册分支 → `api.ts:api.createPlayer()` → `POST /api/v2/players` → `schemas.py:PlayerCreateRequest` → `players.py:create_player()` → `WeaponManager.register_player()` → `_make_credential()`、`_create_player()` → `_commit_players()` → `_write_state()` → `201` 返回 `PlayerData`。界面切回登录模式，填入创建的玩家编号，用户需要输入密码完成登录。登录由 `players.py:login()` 调用 `authenticate_player()`，然后生成会话令牌并设置 Cookie。
 3. **修改库存**。`PlayerInventory.vue:save()` → `api.saveInventory()` → `PUT /api/v2/players/{player_id}/inventory/{weapon_id}` → `current_player()` 从 Cookie 取身份 → `owned_player()` 核对本人 → `known_weapon()` 和 `InventoryRequest` 校验武器和数量 → `players.py:set_inventory()` → `WeaponManager.set_inventory()` → `_save_inventory()` → `_commit_players()` → `_write_state()` → 返回本次写入的完整库存 → 组件经会话检查交给 `App.vue:updateInventory()`。移除沿 `PlayerInventory.vue:remove()`、`api.removeInventory()`、`players.py:remove_inventory()`、`WeaponManager.remove_inventory()`，允许移除目录之外的旧库存项。已有库存用 `GET` 路由从已鉴权的 `Player` 快照取出。
 4. **上传音频**。`AudioWorkspace.vue:selectFile()` 清理旧上传和分析结果 → `uploadAudio()` → `api.upload()` 把 `file` 放入 `FormData` → `POST /api/v2/audio` → `backend/audio.py:upload_audio()` 用 `PureWindowsPath(...).name` 取文件名末段并检查扩展名、大小 → `uuid4()` → `copyfileobj()` 写到 `<upload_dir>/<UUID>.mp3` → `201` 返回上传描述。上传阶段校验扩展名和大小，后续音频处理负责解码。特征按钮由 `analyzeFeatures()` 经 `api.features()` 到 `analyze_audio()` 和 B 的 `extract_features()`。图表按钮由 `loadCharts()` 经 `api.charts()` 到 `audio_charts()` 和 `get_audio_chart_points()`，再由网页 ECharts 显示。
-5. **执行识别**。模拟从 `App.vue:predictMock()` 经 `api.mockPrediction()`、`backend/audio.py:predict_mock()`、`predict.mock_prediction()` 至 `prediction_response()`。正式从 `AudioWorkspace.vue:predictAudio()` → `api.prediction({audio_id})` → `backend/audio.py:predict_audio()` → `locate_audio()` → `predict.py:predict_mp3()` → `_load()` 核对模型和元数据 → B 的 `extract_features()` → 按有序特征列建单行 DataFrame → `model.predict()`，可用时取 `predict_proba()` → `prediction_response()` 调用 `WeaponManager.get_weapon_by_label()` 补目录详情 → `PredictionSummary.vue` 展示。结果带目录条目且会话有效时，`App.vue:refreshPlayerInventory()` 刷新本人库存供展示。两条预测链都只读库存，访客也可以正式预测。
+5. **执行识别**。模拟从 `App.vue:predictMock()` 经 `api.mockPrediction()`、`backend/audio.py:predict_mock()`、`algorithms.predict.mock_prediction()` 至 `prediction_response()`。正式从 `AudioWorkspace.vue:predictAudio()` → `api.prediction({audio_id})` → `backend/audio.py:predict_audio()` → `locate_audio()` → `algorithms/predict.py:predict_mp3()` → `_load()` 核对模型和元数据 → B 的 `extract_features()` → 按有序特征列建单行 DataFrame → `model.predict()`，可用时取 `predict_proba()` → `prediction_response()` 调用 `WeaponManager.get_weapon_by_label()` 补目录详情 → `PredictionSummary.vue` 展示。结果带目录条目且会话有效时，`App.vue:refreshPlayerInventory()` 刷新本人库存供展示。两条预测链都只读库存，访客也可以正式预测。
 6. **查询与写入历史**。网页当前无历史 API 请求。手动访问 `GET /api/v2/players/20260001/history` 时，FastAPI 校验玩家编号 → `backend/players.py:get_history()` → 抛 `ApiError(501, "NOT_IMPLEMENTED", "历史记录尚未接入。")` → `backend/errors.py` 包装错误。测试可直接走 `WeaponManager.add_history(...)` → 按原始标签查表（`nogun` 跳过）→ `_write_state()`，然后 `WeaponManager.get_history(player_id)` 读取、筛选和排序。历史 HTTP 接线还需要关联原始文件名和有效会话，前端已有 `HistoryRecord` 类型。
 
 正式识别的当前路由包含如下成功和失败分支。
@@ -935,7 +938,7 @@ npm.cmd --prefix frontend run dev
 - 在浏览器打开前端终端给出的地址，默认 [Vue](http://localhost:5173)。可独立打开 [Swagger UI](http://127.0.0.1:8000/docs) 查看 21 项操作，含占位路由。[系统状态](http://127.0.0.1:8000/api/v2/status)
 - 后端默认端口与 `frontend/vite.config.ts` 的代理目标一致。`npm start` 从仓库根目录调用 Uvicorn。
 - `data/Arms.xlsx` 缺失时启动仍可继续，运行时目录可能为空。将课程表放到该路径，再重启。如果只是使用既有模型，部署所需的是模型配套文件和有效的上传 MP3。课程 CSV 和整套训练录音供复现训练与核验脚本使用。
-- 正式预测前确认 `models/best_model.joblib` 和 `models/feature_columns.json` 这两份配套文件存在。若尚未部署，在根目录执行下列复制命令。需要重训时按 `C_HANDOFF.md` 准备特征与评估，并部署新的一对产物。
+- 正式预测前确认 `models/best_model.joblib` 和 `models/feature_columns.json` 这两份配套文件存在。若尚未部署，在根目录执行下列复制命令。需要重训时按 [模型交接与核验](C_HANDOFF.md) 准备特征与评估，并部署新的一对产物。
 
 ~~~powershell
 Copy-Item -LiteralPath 'outputs/formal/models/best_model.joblib', 'outputs/formal/models/feature_columns.json' -Destination 'models/'
@@ -948,7 +951,7 @@ Copy-Item -LiteralPath 'outputs/formal/models/best_model.joblib', 'outputs/forma
 ~~~powershell
 python -m pip check
 python -m unittest discover -s tests -p '*_checks.py' -v
-python verify_handoff.py
+python -m scripts.verify_handoff
 npm.cmd --prefix frontend run lint
 npm.cmd --prefix frontend run format:check
 npm.cmd --prefix frontend run typecheck
@@ -963,7 +966,7 @@ npm.cmd --prefix frontend run build
 | `tests/training_checks.py` | 拒绝相同训练/测试表、与提取清单不符及正式类别不全的输入。 |
 | `tests/batch_checks.py` | 批量结果摘要和失败重跑规则，以及绘图或换行变化与提取器签名的关系。 |
 
-`verify_handoff.py` 核对正式文件、两份 CSV 摘要和共同样本的批量特征、单条特征及模型推理。脚本打印的 `git_commit` 是交接基准常量 `9a4dcb6…`，本文审阅的是管理层历史已更新的版本 `5a353c8`。
+`scripts/verify_handoff.py` 核对正式文件、两份 CSV 摘要和共同样本的批量特征、单条特征及模型推理。脚本打印的 `git_commit` 是交接基准常量 `9a4dcb6…`，本文审阅的是管理层历史已更新的版本 `5a353c8`。
 
 ### 9.3 本轮实际结果
 
@@ -974,7 +977,7 @@ npm.cmd --prefix frontend run build
 | 正式模型交接脚本 | 运行成功。同一文件的批量、单条及 `predict_mp3()` 均为 `m4`。本轮特征最大绝对差约 `9.54e-7`，在脚本约定容差内。交接记录中的 `0.0` 是记录当时的结果。 |
 | 真实 MP3 的 FastAPI 验证 | 在临时项目目录使用 `TestClient(create_app(...))`。上传、图表、特征、正式预测、读取演示库存和重启后的上传失效均经本轮实测。 |
 | 前端质量检查 | ESLint、Prettier 检查、`vue-tsc --noEmit` 和 Vite 7.3.8 构建通过。以临时输出目录执行构建，AudioChart 形成独立块。 |
-| 浏览器交互 | README、`A_TODO.md` 有前期 Playwright 验收记载。本轮复核范围为源码、前端检查和构建、真实 API 与自动化测试，浏览器操作仍沿用既有记录。 |
+| 浏览器交互 | README、`doc/A_TODO.md` 有前期 Playwright 验收记载。本轮复核范围为源码、前端检查和构建、真实 API 与自动化测试，浏览器操作仍沿用既有记录。 |
 
 真实 MP3 场景使用 `data/gun_sound_v2/gun_sound_test/m4_0m_center_0366.mp3`，文件上传响应大小为 `215275` 字节。两张图各有 4062 个坐标点，基础/扩展特征分别为 10/36 项。核对了 `duration=4.048979591836734`、`rms_mean=0.0325315035879612`、`mfcc_01_mean=-400.5120544433594`。正式预测结果如下。
 
@@ -1014,8 +1017,8 @@ npm.cmd --prefix frontend run build
 | 预测、历史路由、历史面板尚未闭环 | `backend/audio.py` 没有调用 `add_history()`，没有服务端音频原名索引；`backend/players.py` 历史路由仍是占位；`frontend/src/api.ts` 未接历史。 |
 | 目录写入、目录排序与全体玩家列表待做 | `backend/weapons.py` 的三个写入路由，以及 `backend/players.py` 的列表路由为 `501`。 |
 | 进程重启会结束登录、清理上传 | `backend/main.py:lifespan()` 的会话字典与临时目录都绑定单个应用实例。并发保存由同进程锁保护，课堂使用默认单实例。 |
-| 箱线图脚本读固定文件 | `plot_feature_distributions.py` 读取 `outputs/features/train_basic.csv`，本机只有 `train_basic_mfcc.csv`，既有输出图也不在当前文件树。需先准备脚本所读文件，再用该脚本做报告图。当前网页波形/频谱链不调用它。 |
-| 音频模块的直接运行示例依赖个人路径 | `audio_features.py` 的 `__main__` 中写了固定盘符的测试路径。使用 `verify_handoff.py`、`predict.py <音频路径>` 或测试入口更容易在当前仓库复验。 |
+| 箱线图脚本的输入表 | 快照中的脚本读取 `outputs/features/train_basic.csv`。现行 `python -m algorithms.plot_feature_distributions` 读取仓库提供的 `outputs/features/train_basic_mfcc.csv`。 |
+| 音频模块自测的样本路径 | 快照中的自测依赖固定盘符。现行 `python -m algorithms.audio_features` 读取仓库内的课程样本，也可运行 `python -m scripts.verify_handoff` 或 `python -m algorithms.predict <音频路径>` 复验。 |
 | 本轮 TestClient 存在依赖弃用提示 | Starlette 对当前 `httpx` 方式发出 `StarletteDeprecationWarning`。功能核验结果见上表。 |
 
 ## 10. A 的逐步学习路线与答辩
@@ -1028,10 +1031,10 @@ npm.cmd --prefix frontend run build
 | 2. 从 Excel 到玩家库存 | `Weapon`、`Player`、`WeaponManager.initialize_data()`、`_load_catalog()`、`load_data()`，第 4、5 节 | 写出 Excel 的列、Python 字典和 JSON 字符串键的变化，解释 `m4`、编号 `2`、账号 `20260001` 为什么是三种不同的识别符。 |
 | 3. 理解注册、登录、权限 | `PlayerAccess.vue:submit()`、`players.py:create_player()/login()/current_player()/owned_player()`，第 6、7、8 节 | 画出注册之后手动登录的时序。解释 Cookie 保存的是什么，以及 `401`、`403`、`422` 分别在哪一层产生。 |
 | 4. 跟一次库存修改与持久化 | `PlayerInventory.vue`、`api.saveInventory()`、`players.py:set_inventory()`、`WeaponManager.set_inventory()` 和 `_write_state()` | 在临时测试中验证保存 0、移除、重启。解释快照复制、锁、同目录临时文件、替换成功后更新内存；用并发案例解释“每次提交返回自己的库存快照”。 |
-| 5. 从上传到 B 的图与数 | `AudioWorkspace.vue`、`upload_audio()/locate_audio()/analyze_audio()/audio_charts()`、`audio_features.py`、`AudioChart.vue` | 从 Network 找到同一上传 UUID，说明为何扩展名检查可以先成功而解码后失败，能解释波形、单边幅度谱、基础与 MFCC 组各是什么。 |
-| 6. 区分两条预测链 | `predict.py` 的 `mock_prediction()`、`predict_mp3()`、`_load()`；`backend/audio.py:prediction_response()`、`PredictionSummary.vue` | 用一个真实 MP3 对比固定模拟结果和正式置信度。解释为什么模型输出 38 类、Excel 只有 6 项时依旧可以正确给出库外标签。说明模型命中、当前账号持有、剩余弹药三个字段的来源。 |
+| 5. 从上传到 B 的图与数 | `AudioWorkspace.vue`、`upload_audio()/locate_audio()/analyze_audio()/audio_charts()`、`algorithms/audio_features.py`、`AudioChart.vue` | 从 Network 找到同一上传 UUID，说明为何扩展名检查可以先成功而解码后失败，能解释波形、单边幅度谱、基础与 MFCC 组各是什么。 |
+| 6. 区分两条预测链 | `algorithms/predict.py` 的 `mock_prediction()`、`predict_mp3()`、`_load()`；`backend/audio.py:prediction_response()`、`PredictionSummary.vue` | 用一个真实 MP3 对比固定模拟结果和正式置信度。解释为什么模型输出 38 类、Excel 只有 6 项时依旧可以正确给出库外标签。说明模型命中、当前账号持有、剩余弹药三个字段的来源。 |
 | 7. 追踪会话切换和异步回包 | `App.vue` 的 `setPlayer()`、`predictionSession`、`refreshPlayerInventory()`，`useRequestState.ts` 和 `AudioWorkspace.vue` | 用“旧账号的请求在新账号登录后才返回”模拟时序，说清 `sessionId` 和 `requestId` 各自防什么，并指出这些是前端状态保护。 |
-| 8. 公开说明当前进度 | `add_history()/get_history()`、`backend/audio.py`、`backend/players.py`、`system_status()` 和 `A_TODO.md` | 用一条时间线指出管理层可实现的现有记录、HTTP 的断点和缺少的 Vue 面板。能列出本轮实测、既有记录和课程尚未证实的拓展项。 |
+| 8. 公开说明当前进度 | `add_history()/get_history()`、`backend/audio.py`、`backend/players.py`、`system_status()` 和 `doc/A_TODO.md` | 用一条时间线指出管理层可实现的现有记录、HTTP 的断点和缺少的 Vue 面板。能列出本轮实测、既有记录和课程尚未证实的拓展项。 |
 
 建议安排三轮。第一轮只追启动、登录与库存。第二轮拿共同录音走完上传与 B/C 交接。第三轮用下面的问题检验自己，并现场解释失败分支。每轮都让我先复述调用链，再纠正遗漏的文件、参数或返回值。
 

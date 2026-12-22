@@ -93,7 +93,7 @@ npm.cmd --prefix frontend ci
 Copy-Item -LiteralPath 'outputs/formal/models/best_model.joblib', 'outputs/formal/models/feature_columns.json' -Destination 'models/'
 ```
 
-启动服务后，`GET /api/v2/status` 中的 `capabilities.prediction` 应为 `available`。在 Vue 上传有效 MP3 并运行正式预测，成功时接口返回 `200`。缺少任一模型文件时返回 `501`。[模型交接与核验](C_HANDOFF.md)
+启动服务后，`GET /api/v2/status` 中的 `capabilities.prediction` 应为 `available`。在 Vue 上传有效 MP3 并运行正式预测，成功时接口返回 `200`。缺少任一模型文件时返回 `501`。[模型交接与核验](doc/C_HANDOFF.md)
 
 ### 页面查看正式评估
 
@@ -145,4 +145,4 @@ npm.cmd --prefix frontend run build
 | 前端检查 | ESLint、Prettier、TypeScript 和 Vite 构建均通过。 |
 | Vue 浏览器联调 | Playwright CLI 验证账号与库存、真实 MP3 的识别历史、换号后丢弃旧响应，以及目录排序、授权写入和库存冲突。 |
 
-部署正式模型后，使用课程测试集 `m4_0m_center_0366.mp3` 验证上传、两张图、10 维基础特征、36 维含 MFCC 特征、正式识别和本人历史。两种特征可在界面切换查看，正式预测始终按模型元数据选取特征。[本轮联调记录](A_TODO.md#正式模型最终联调)
+部署正式模型后，使用课程测试集 `m4_0m_center_0366.mp3` 验证上传、两张图、10 维基础特征、36 维含 MFCC 特征、正式识别和本人历史。两种特征可在界面切换查看，正式预测始终按模型元数据选取特征。[本轮联调记录](doc/A_TODO.md#正式模型最终联调)

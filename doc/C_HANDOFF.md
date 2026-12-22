@@ -1,6 +1,6 @@
 # C 模块接入说明
 
-训练和预测遵循 [协作接口](doc/02-INTERFACE.md)。B 批量提取与 C 单条预测共同调用 `extract_features()`。
+训练和预测遵循 [协作接口](02-INTERFACE.md)。B 批量提取与 C 单条预测共同调用 `extract_features()`。
 
 ## 当前可运行部分
 
@@ -10,7 +10,7 @@
 
 ## 正式训练与部署
 
-交付的正式模型已训练完成。按照 [首次安装](README.md#首次安装) 准备环境，再将 `outputs/formal/models/` 中的 `best_model.joblib` 和 `feature_columns.json` [成对复制](README.md#部署正式模型)到项目根目录的 `models/`。仅部署时可直接使用这两个产物。
+交付的正式模型已训练完成。按照 [首次安装](../README.md#首次安装) 准备环境，再将 `outputs/formal/models/` 中的 `best_model.joblib` 和 `feature_columns.json` [成对复制](../README.md#部署正式模型)到项目根目录的 `models/`。仅部署时可直接使用这两个产物。
 
 把课程录音放在 `data/gun_sound_v2/gun_sound_train/` 和 `data/gun_sound_v2/gun_sound_test/`。目录在别处时，给批量命令指定 `--audio-root`。从项目根目录执行：
 

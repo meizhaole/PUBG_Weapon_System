@@ -1,6 +1,6 @@
 # A 部分最终验收报告
 
-项目为 PUBG 武器管理与声音识别综合实践，成员 A 负责武器与玩家业务、Web 界面、前后端联调及验收。验收日期为 2026-12-08，源码以本地 `main` 的 `c069e21` 为准。下文代码路径相对于仓库根目录。截图取自隔离测试服务，账号和临时目录条目仅用于本轮验收。
+项目为 PUBG 武器管理与声音识别综合实践，成员 A 负责武器与玩家业务、Web 界面、前后端联调及验收。验收日期为 2026-12-08，源码以本地 `main` 的 `c069e21` 为准。下文源码路径相对于仓库根目录，复现命令采用现行的模块入口。截图取自隔离测试服务，账号和临时目录条目仅用于本轮验收。
 
 ## 1. 验收结论与本次修复
 
@@ -12,7 +12,7 @@ A 侧业务闭环已通过验收。Vue 支持目录 CRUD、按编号/名称/伤�
 
 ## 2. 教师必做要求逐项核对
 
-依据教师原件《课程设计（中文）2026 send.pdf》共 7 页。下表页码按 PDF 页面计。 [教师原件](<D:/3.作业/大二上学期/课程设计（中文）2026 send.pdf>)
+依据教师原件《课程设计（中文）2026 send.pdf》共 7 页。下表页码按 PDF 页面计。本机原件路径为 `D:/3.作业/大二上学期/课程设计（中文）2026 send.pdf`。
 
 | 教师要求 | 验收状态 | 实现或实测证据 |
 | --- | --- | --- |
@@ -21,11 +21,11 @@ A 侧业务闭环已通过验收。Vue 支持目录 CRUD、按编号/名称/伤�
 | 第 2 页。创建、选择、切换玩家并使用固定编号 | 通过 | `backend/players.py`、`PlayerAccess.vue`。浏览器注册 `20260003`，正确密码可登录，错误密码为 `401`；通过编号及演示入口切换玩家。 |
 | 第 2–3 页。添加和移除持有武器、显示详情、记录和统计弹药、恢复不同玩家库存，处理异常 | 通过 | `PlayerInventory.vue`、`WeaponManager.set_inventory()`。浏览器验证零弹药仍持有、移除、库存关联冲突、独立库存和重启恢复。 |
 | 第 2 页。统一类别表示，按识别标签查询本人库存 | 通过，按课程目录覆盖 | `config/label_map.json` 将 6 个课程标签映射到 Excel 编号。真实 `m4` 映射 M416（2），预配账号剩余 30 发，空库存账号未持有。库外标签保留原值。 |
-| 第 3 页。批读课程 MP3，解析类别、距离、方向，说明采样规则，保存结构化特征表 | 通过 | `batch_extract.py`、两份 `outputs/features/*_basic_mfcc.csv` 和清单。模型输入有序列仅包含声学特征。B 保存原采样率，多通道转单声道，文件名的类别为分类目标，距离和方向为追溯字段。 |
+| 第 3 页。批读课程 MP3，解析类别、距离、方向，说明采样规则，保存结构化特征表 | 通过 | `algorithms/batch_extract.py`、两份 `outputs/features/*_basic_mfcc.csv` 和清单。模型输入有序列仅包含声学特征。B 保存原采样率，多通道转单声道，文件名的类别为分类目标，距离和方向为追溯字段。 |
 | 第 3 页。波形、幅度频谱及录音差异，至少两种类别或条件的分布可视化 | 通过 | 第 5 节给出两段真实课程录音的对照、三类训练分布和观察。Vue 显示真实波形和频谱。 |
-| 第 3 页。至少两项时域、两项频域特征，NumPy 实现时域与 FFT 频域并写公式 | 通过 | `audio_features.py` 的 RMS、过零率、质心、带宽、滚降及帧汇总，基本组 10 维，扩展组 36 维。公式与源码位置见第 5 节。 |
+| 第 3 页。至少两项时域、两项频域特征，NumPy 实现时域与 FFT 频域并写公式 | 通过 | `algorithms/audio_features.py` 的 RMS、过零率、质心、带宽、滚降及帧汇总，基本组 10 维，扩展组 36 维。公式与源码位置见第 5 节。 |
 | 第 4 页。训练/测试划分、分布说明、避免同源片段跨集合，测试集不参与调参 | 部分可核验 | 使用课程 1,317/878 划分和训练集内三折分层交叉验证。本次重新核算两集合全部 MP3 的 SHA-256，跨集合文件内容完全相同的样本数为 0。原始录音组未提供，仍不能核实高度相关片段的分组隔离。 |
-| 第 4 页。两种传统分类器、训练内预处理、主要参数、四项指标、混淆矩阵与误分类分析 | 通过 | `train.py`、`outputs/formal/metrics.csv` 与评估产物。KNN 与随机森林对照，KNN 的标准化位于 Pipeline。指标、主要参数与具体误分类见第 5 节。 |
+| 第 4 页。两种传统分类器、训练内预处理、主要参数、四项指标、混淆矩阵与误分类分析 | 通过 | `algorithms/train.py`、`outputs/formal/metrics.csv` 与评估产物。KNN 与随机森林对照，KNN 的标准化位于 Pipeline。指标、主要参数与具体误分类见第 5 节。 |
 | 第 4 页。可登录界面、选择 MP3、复用训练特征流程完成预测并显示武器与库存 | 通过 | Vue → FastAPI → `predict_mp3()` → `extract_features()` → 目录与库存。浏览器以真实 `m4`、`nogun`、`awm` 完成验证。 |
 | 第 4 页。保存并查询历史，含账号、音频文件名、预测类别与时间 | 通过 | `HistoryRecord` 和本人历史路由保存四个必填字段及历史/武器编号。先绑定请求身份，再预测写盘。识别历史 UI 使用当前登录账号。 |
 | 第 4–7 页。主要功能、异常与未知输入测试，仓库、数据和模型说明、分工、截图或日志，以及 AI 使用说明 | 本地验收材料齐备，课程提交待完成 | 后端 63 项、Vue 检查、模型交接及实际浏览器证据见第 6–7 节。本人说明和答辩提纲见第 4、9 节。 |
@@ -72,9 +72,9 @@ B 负责音频解码、绘图、特征提取和批量导出。C 负责数据建�
 
 两段测试录音均为课程 44,100 Hz 样本，文件名标记为 0m/center。保留原采样率，使用 2,048 点帧长与 512 点帧移。基础组包含 RMS、过零率、谱质心、谱带宽、85% 谱滚降及适用的帧统计，另计录音时长，共 10 维。扩展组追加 13 个 MFCC 系数的均值和标准差，共 36 维。
 
-- 每帧 RMS 为 **√(∑ xₙ² / N)**，代码使用 NumPy 求平方均值再开方。频谱质心为 **∑ (fₖ × |rFFT(x)ₖ|) / ∑ |rFFT(x)ₖ|**，每个频点按单边幅度加权，零幅度帧返回 0。源码在 `audio_features.py:121`、`:132`、`:175`。
+- 每帧 RMS 为 **√(∑ xₙ² / N)**，代码使用 NumPy 求平方均值再开方。频谱质心为 **∑ (fₖ × |rFFT(x)ₖ|) / ∑ |rFFT(x)ₖ|**，每个频点按单边幅度加权，零幅度帧返回 0。源码见 `algorithms/audio_features.py` 中的 `_frame_rms()`、`_spectral_centroid()` 和 `extract_features()`。
 - `m4_0m_center_0366.mp3` 约 4.049 秒，帧均 RMS 0.03253，平均质心 3,554.93 Hz。`awm_0m_center_0477.mp3` 约 6.766 秒，帧均 RMS 0.04714，平均质心 3,436.12 Hz。这段 AWM 录音时长与平均幅度较大，这段 M4 录音质心略高。比较限于这两段样本。
-- 训练集 `ak`／`m4`／`m24` 分别有 266／239／226 段。RMS 中位数分别为 0.03387／0.04086／0.00478，质心中位数为 2,799.97／2,797.71／2,163.47 Hz。`ak` 与 `m4` 在两项特征上有明显重叠，这与两类容易混淆的现象相符。绘图可用 `python plot_feature_distributions.py` 复现。
+- 训练集 `ak`／`m4`／`m24` 分别有 266／239／226 段。RMS 中位数分别为 0.03387／0.04086／0.00478，质心中位数为 2,799.97／2,797.71／2,163.47 Hz。`ak` 与 `m4` 在两项特征上有明显重叠，这与两类容易混淆的现象相符。绘图可用 `python -m algorithms.plot_feature_distributions` 复现。
 
 ![两段课程测试录音波形和频谱对照](A部分_最终验收证据/course_sample_comparison.png)
 
@@ -114,7 +114,7 @@ KNN 含 MFCC 的主要错分为真实 `ak→m4` 24 条、`m4→ak` 17 条。随�
 | 检查 | 本轮结果 |
 | --- | --- |
 | `python -m unittest discover -s tests -p '*_checks.py' -v` | 63 项全部通过。射速测试先复现失败，再通过新增的升降序、零值、并列和空值断言。 |
-| `python audio_features.py`、`python verify_handoff.py` | 课程真实样本显示 10/36，两种模式通过自检。批量、单条和部署预测均为 `m4`，最大绝对误差 `9.5367431640625e-07`，通过交接容差。 |
+| `python -m algorithms.audio_features`、`python -m scripts.verify_handoff` | 课程真实样本显示 10/36，两种模式通过自检。批量、单条和部署预测均为 `m4`，最大绝对误差 `9.5367431640625e-07`，通过交接容差。 |
 | `python -m pip check`、相关 Python 文件 Ruff | 通过。本机 `pubg-team` 为 Python 3.12.7。 |
 | `npm.cmd --prefix frontend run lint`、`format:check`、`typecheck`、`build` | 全部通过。Node v24.13.1、npm 11.8.0，构建含四张正式混淆矩阵。 |
 | 浏览器 | Playwright CLI 本机真实 FastAPI + Vue，含实际服务重启、真实课程样本和生产构建缺模型。跨号异步测试只延迟真实响应。 |
@@ -127,7 +127,7 @@ conda env create -f environment.yml
 conda activate pubg-team
 npm.cmd --prefix frontend ci
 Copy-Item -LiteralPath 'outputs/formal/models/best_model.joblib', 'outputs/formal/models/feature_columns.json' -Destination 'models/'
-python verify_handoff.py
+python -m scripts.verify_handoff
 ~~~
 
 日常在两个终端从仓库根目录分别运行 `python -m uvicorn backend.main:app` 和 `npm.cmd --prefix frontend run dev`。`GET /api/v2/status` 的 `prediction` 应为 `available`。已有 `data/state.json` 是本机独立状态，首次启动可生成演示账号，跨机验收使用独立存档。根目录部署模型与 Git 交付副本摘要一致。课程资源、原始运行存档、`node_modules` 和本地部署副本未进入本轮提交。测试前后原 `data/state.json`、`Arms.xlsx`、模型及元数据摘要一致。

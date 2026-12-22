@@ -2,14 +2,14 @@
 
 C，麻烦你交付一套能在网页上传 MP3 后直接识别的模型。我收到后会把模型部署到项目根目录的 `models/`，再跑网页联调。
 
-你已经提交了 KNN、随机森林的训练与评估代码，以及用老师提供的特征表训练的课程基线。老师允许用这份预提取特征表做分类和评估。系统集成另有一条要求，上传 MP3 时的预处理和特征提取要与训练时一致。现在网页会调用 B 的 `extract_features()`，所以这次需要交付一套用同一特征流程训练的模型。课程依据见课程设计说明第 4 页第 3、4 节，项目约定见仓库的 `C_HANDOFF.md`。
+你已经提交了 KNN、随机森林的训练与评估代码，以及用老师提供的特征表训练的课程基线。老师允许用这份预提取特征表做分类和评估。系统集成另有一条要求，上传 MP3 时的预处理和特征提取要与训练时一致。现在网页会调用 B 的 `extract_features()`，所以这次需要交付一套用同一特征流程训练的模型。课程依据见课程设计说明第 4 页第 3、4 节，项目约定见 [C 模块接入说明](C_HANDOFF.md)。
 
 **如果你已经用当前版本的 B 特征流程训练过，直接按第 3、4 步核验并交付即可。** 如果手头只有 `outputs/course_baseline/models/` 下标记为 `source=course_csv` 的模型，从第 1 步开始。
 
 ## 1. 确认课程 MP3 和代码版本
 
 - 从项目根目录开始，使用已经装好依赖的 Conda 环境。本机记录的环境名是 `audio_env`，如果你的环境名不同，用你已有的环境即可。
-- 使用和网页联调一致的 `audio_features.py`、`batch_extract.py`、`train.py`、`predict.py`。交付时附上训练所用 Git 提交号和环境版本。
+- 使用和网页联调一致的 `algorithms/audio_features.py`、`algorithms/batch_extract.py`、`algorithms/train.py`、`algorithms/predict.py`。交付时附上训练所用 Git 提交号和环境版本。
 - 课程录音按老师提供的划分放在 `data/gun_sound_v2/gun_sound_train/` 和 `data/gun_sound_v2/gun_sound_test/`。我这边确认训练目录有 1,317 段，测试目录有 878 段，两个目录的文件名都覆盖 38 个标签。按实际提取结果记录成功和失败数。
 
 ## 2. 用 B 的特征流程提取并训练
@@ -18,13 +18,13 @@ C，麻烦你交付一套能在网页上传 MP3 后直接识别的模型。我�
 
 ```powershell
 conda activate audio_env
-python batch_extract.py --feature-set basic_mfcc
+python -m algorithms.batch_extract --feature-set basic_mfcc
 ```
 
-录音放在别处时，给 `batch_extract.py` 加上 `--audio-root '包含 gun_sound_train 和 gun_sound_test 的目录'`。核对 `outputs/features/` 中的 `train_basic_mfcc.csv`、`test_basic_mfcc.csv`、各自的 `.errors.csv` 和同批 `feature_config.json`。若有失败，记录文件和原因。确认训练、测试各保留课程规定的 38 类，训练集每类至少 3 条，再继续。
+录音放在别处时，给批量提取命令加上 `--audio-root '包含 gun_sound_train 和 gun_sound_test 的目录'`。核对 `outputs/features/` 中的 `train_basic_mfcc.csv`、`test_basic_mfcc.csv`、各自的 `.errors.csv` 和同批 `feature_config.json`。若有失败，记录文件和原因。确认训练、测试各保留课程规定的 38 类，训练集每类至少 3 条，再继续。
 
 ```powershell
-python train.py `
+python -m algorithms.train `
   --train outputs/features/train_basic_mfcc.csv `
   --test outputs/features/test_basic_mfcc.csv `
   --source audio_reextracted `
