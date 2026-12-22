@@ -22,7 +22,8 @@ flowchart LR
 | `frontend/` | Vue 3、TypeScript、Vite、Element Plus，以及 ECharts 波形和频谱组件 |
 | `backend/` | FastAPI 入口、音频与目录路由、玩家路由及共享业务逻辑 |
 | `doc/` | 按阅读顺序编号的入门指南与对接规范 |
-| `audio_features.py`、`train.py`、`predict.py` | B 的绘图和特征接口、C 的训练和预测接口 |
+| `algorithms/` | B 的音频特征、批量提取和绘图，C 的模型训练和预测 |
+| `scripts/` | 演示预检和模型交接验收 |
 | `config/label_map.json`、`data/` | 标签映射、课程 Excel、两份课程 CSV 和原始录音目录 |
 | `models/`、`outputs/formal/` | 本地模型部署目录、交付的正式模型对与评估结果 |
 | `tests/`、`TODO.md` | 原有接口检查、V2 HTTP 联调检查和项目待办 |
@@ -82,7 +83,7 @@ npm.cmd --prefix frontend ci
 1. 取得包含最新提交的完整仓库。Vue 构建需要仓库根目录 `outputs/formal/` 中已提交的指标与图片。
 2. 课程表和录音随仓库下载。模型交接检查使用 `data/gun_sound_v2/gun_sound_test/m4_0m_center_0366.mp3`。网页可从任意本地路径上传课程 MP3。两份原始课程 CSV 用于重跑基线训练。
 3. 按上文安装依赖，按下文成对复制模型。激活 `pubg-team` 后，在项目根目录运行 `npm.cmd run preflight`。预检会逐项检查课程表和演示 MP3 是否存在且非空，并验证正式模型能否配对和加载。失败时按输出路径处理，通过后再按[日常启动](#日常启动)运行。首次运行由本机生成演示玩家和库存，已有 `data/state.json` 可直接沿用。
-4. 在项目根目录运行 `python verify_handoff.py`，再打开 Vue，验证同一 MP3 的图表、特征、正式预测与本人历史。[完整检查命令](#联调验证)
+4. 在项目根目录运行 `python -m scripts.verify_handoff`，再打开 Vue，验证同一 MP3 的图表、特征、正式预测与本人历史。[完整检查命令](#联调验证)
 
 ## 部署正式模型
 
@@ -128,7 +129,7 @@ Copy-Item -LiteralPath 'outputs/formal/models/best_model.joblib', 'outputs/forma
 ```powershell
 python -m pip install ruff
 python -m unittest discover -s tests -p '*_checks.py' -v
-python verify_handoff.py
+python -m scripts.verify_handoff
 $pythonFiles = git ls-files '*.py'
 python -m ruff check $pythonFiles
 python -m ruff format --check $pythonFiles

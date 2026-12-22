@@ -4,7 +4,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 MODEL_FILES = ("models/best_model.joblib", "models/feature_columns.json")
 DEMO_FILES = (
     "data/Arms.xlsx",
@@ -26,7 +26,7 @@ def file_issue(path: Path) -> str | None:
 
 def model_issue() -> str | None:
     try:
-        from predict import is_prediction_available
+        from algorithms.predict import is_prediction_available
     except ImportError:
         return "无法导入模型依赖，请激活已安装项目依赖的 pubg-team 环境"
 

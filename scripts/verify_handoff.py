@@ -13,10 +13,10 @@ import joblib
 import numpy as np
 import pandas as pd
 
-import predict
-from audio_features import extract_features, feature_extractor_signature
+from algorithms import predict
+from algorithms.audio_features import extract_features, feature_extractor_signature
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 SHA = "9a4dcb64e8b18fd292c7529c5907a99123e5a585"
 
 

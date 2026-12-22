@@ -4,7 +4,7 @@
 
 ## 当前可运行部分
 
-在项目根目录运行 `python train.py`：使用 data 中老师的训练/测试 CSV，训练 KNN 和随机森林，三折训练内选参，按训练 CV Macro F1 锁定模型后才评估测试集。StandardScaler 在 KNN Pipeline 内，输入只用声学白名单。随机种子 2026；KNN 16 组参数、随机森林 8 组参数，两个特征组使用相同规则。样本来源组尚未确认，默认样本级分层验证；报告中必须注明不能排除同源片段泄漏。
+在项目根目录运行 `python -m algorithms.train`。脚本使用 data 中老师的训练/测试 CSV，训练 KNN 和随机森林，三折训练内选参，按训练 CV Macro F1 锁定模型后才评估测试集。StandardScaler 在 KNN Pipeline 内，输入只用声学白名单。随机种子 2026；KNN 16 组参数、随机森林 8 组参数，两个特征组使用相同规则。样本来源组尚未确认，默认样本级分层验证；报告中必须注明不能排除同源片段泄漏。
 
 产物在 outputs/course_baseline：metrics.csv 四项指标，*_cv.csv 网格验证，*_per_class.csv 逐类表现，*_confusion.csv 原始混淆计数，figures/*.png 归一化混淆图，cv_folds.csv 验证折，data_audit.json 数量和划分说明，models/ 模型及元数据。基线模型不会自动覆盖项目 models，预测接口也拒绝将课程 CSV 基线用于 MP3。
 
@@ -15,8 +15,8 @@
 把课程录音放在 `data/gun_sound_v2/gun_sound_train/` 和 `data/gun_sound_v2/gun_sound_test/`。目录在别处时，给批量命令指定 `--audio-root`。从项目根目录执行：
 
 ```powershell
-python batch_extract.py --feature-set basic_mfcc
-python train.py --train outputs/features/train_basic_mfcc.csv --test outputs/features/test_basic_mfcc.csv --source audio_reextracted --extractor-config outputs/features/feature_config.json --output outputs/formal
+python -m algorithms.batch_extract --feature-set basic_mfcc
+python -m algorithms.train --train outputs/features/train_basic_mfcc.csv --test outputs/features/test_basic_mfcc.csv --source audio_reextracted --extractor-config outputs/features/feature_config.json --output outputs/formal
 ```
 
 批量提取生成两份 CSV、各自的失败记录及 `feature_config.json` 清单。正式训练核对两份表的摘要、提取器版本和 38 类原始标签。任一批完全失败时没有可供本轮训练使用的清单。文件名、距离、方向和编号用于追溯。
@@ -37,6 +37,7 @@ python train.py --train outputs/features/train_basic_mfcc.csv --test outputs/fea
 
 ```powershell
 python -m unittest discover -s tests -p '*checks.py' -v
+python -m scripts.verify_handoff
 ```
 
 接口测试覆盖模拟、B 的图形与基础特征接口、标签映射，以及 C 的预测契约和失败分支。用真实 MP3 进行页面验收时，上传指定样本并核对原始标签。完整 MFCC 实验和样本结果见 [正式模型交接结果](正式模型交接结果.md)。
