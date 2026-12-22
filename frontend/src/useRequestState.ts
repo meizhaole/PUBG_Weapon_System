@@ -1,10 +1,14 @@
 import { shallowReactive } from 'vue';
 
+export type RequestState<T> = ReturnType<typeof useRequestState<T>>;
+
 export function useRequestState<T>({ preserveData = false } = {}) {
   const state = shallowReactive({
     data: null as T | null,
     error: '',
     loading: false,
+    reset,
+    run,
   });
   let requestId = 0;
 
@@ -34,5 +38,5 @@ export function useRequestState<T>({ preserveData = false } = {}) {
     }
   }
 
-  return { state, reset, run };
+  return state;
 }

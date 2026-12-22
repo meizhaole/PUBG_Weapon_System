@@ -4,7 +4,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { api, ApiError } from './api';
 import StatusAlert from './StatusAlert.vue';
 import type { Inventory, Player, Weapon } from './types';
-import { weaponPhotos } from './weaponPhotos';
+import WeaponPhoto from './WeaponPhoto.vue';
 
 const props = defineProps<{ player: Player; weapons: Weapon[] | null }>();
 const emit = defineEmits<{
@@ -28,13 +28,7 @@ const rows = computed(() =>
     const id = Number(key);
     const weapon = props.weapons?.find((item) => item.weapon_id === id);
     const name = weapon?.weapon_name ?? `武器编号 ${id}`;
-    return {
-      id,
-      amount,
-      weapon,
-      name,
-      photo: weaponPhotos.get(name.trim().toUpperCase()),
-    };
+    return { id, amount, weapon, name };
   }),
 );
 const totalAmmo = computed(() =>
@@ -185,15 +179,7 @@ function editAmmo(weaponId: number) {
         class="inventory-card"
         :class="{ 'is-selected': selectedWeaponId === row.id }"
       >
-        <figure v-if="row.photo" class="inventory-photo">
-          <img :src="row.photo.image" :alt="`${row.name} 游戏图鉴`" />
-          <figcaption>
-            <a :href="row.photo.source" target="_blank" rel="noopener"
-              >PUBG Planet</a
-            >
-          </figcaption>
-        </figure>
-        <div v-else class="inventory-photo-placeholder">暂无参考图片</div>
+        <WeaponPhoto :name="row.name" inventory />
 
         <div class="inventory-card-body">
           <div class="inventory-card-heading">
@@ -339,52 +325,6 @@ function editAmmo(weaponId: number) {
 
 .inventory-card:is(.is-selected, :focus-within) {
   border-color: var(--accent);
-}
-
-.inventory-photo {
-  margin: 0;
-}
-
-.inventory-photo img,
-.inventory-photo-placeholder {
-  display: block;
-  width: 100%;
-  aspect-ratio: 12 / 5;
-  border-radius: 2px 2px 0 0;
-}
-
-.inventory-photo img {
-  padding: 14px;
-  object-fit: contain;
-  background:
-    repeating-linear-gradient(90deg, #55544013 0 1px, transparent 1px 24px),
-    repeating-linear-gradient(0deg, #55544013 0 1px, transparent 1px 24px),
-    radial-gradient(ellipse, #edece1, #bdbdaf);
-}
-
-.inventory-photo-placeholder {
-  display: grid;
-  place-items: center;
-  background: repeating-linear-gradient(
-    135deg,
-    #20231b 0 12px,
-    #24271e 12px 13px
-  );
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
-.inventory-photo figcaption {
-  padding: 5px 12px;
-  border-bottom: 1px solid var(--edge);
-  color: var(--muted);
-  font-size: 0.6875rem;
-  line-height: 1.5;
-}
-
-.inventory-photo a {
-  color: var(--accent-hover);
-  text-underline-offset: 2px;
 }
 
 .inventory-card-body {

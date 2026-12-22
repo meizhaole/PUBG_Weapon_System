@@ -123,14 +123,18 @@ dd {
   text-decoration: none;
 }
 
-.brand-mark {
+.brand-mark,
+.player-avatar {
   display: grid;
-  width: 33px;
-  height: 33px;
   place-items: center;
   border: 1px solid #9d7637;
   background: #352a19;
   color: var(--accent);
+}
+
+.brand-mark {
+  width: 33px;
+  height: 33px;
   clip-path: polygon(0 0, 75% 0, 100% 25%, 100% 100%, 25% 100%, 0 75%);
 }
 
@@ -214,15 +218,10 @@ dd {
 }
 
 .player-avatar {
-  display: grid;
   flex: 0 0 34px;
   height: 34px;
-  place-items: center;
   overflow: hidden;
-  border: 1px solid #9d7637;
   border-radius: 50%;
-  background: #352a19;
-  color: var(--accent);
   font-size: 0.9rem;
 }
 
@@ -473,7 +472,9 @@ h1 span {
   gap: clamp(12px, 2vw, 22px);
 }
 
-.player-profile-identity p {
+.player-profile-identity p,
+.upload-result,
+.prediction-summary {
   overflow-wrap: anywhere;
 }
 
@@ -684,10 +685,6 @@ input[type='file']:not(:disabled)::file-selector-button:hover {
   background: #37362a;
 }
 
-.upload-result {
-  overflow-wrap: anywhere;
-}
-
 .feature-select {
   width: 153px;
 }
@@ -709,7 +706,6 @@ input[type='file']:not(:disabled)::file-selector-button:hover {
   padding: 13px 15px;
   border-left: 2px solid var(--accent);
   background: #302819;
-  overflow-wrap: anywhere;
 }
 
 .result-kind {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ElAlert, ElButton, ElOption, ElSelect } from 'element-plus';
+import { ElButton, ElOption, ElSelect } from 'element-plus';
 import 'element-plus/es/components/option/style/css';
 import 'element-plus/es/components/select/style/css';
 import { computed, defineAsyncComponent, ref, shallowRef, watch } from 'vue';
@@ -13,7 +13,8 @@ import type {
   PredictionResponse,
 } from './types';
 import PredictionSummary from './PredictionSummary.vue';
-import { useRequestState } from './useRequestState';
+import StatusAlert from './StatusAlert.vue';
+import { useRequestState, type RequestState } from './useRequestState';
 
 const props = defineProps<{
   inventory?: Inventory;
@@ -27,81 +28,77 @@ const props = defineProps<{
 }>();
 
 const AudioChart = defineAsyncComponent(() => import('./AudioChart.vue'));
-const {
-  state: upload,
-  run: runUpload,
-  reset: resetUpload,
-} = useRequestState<AudioUpload>();
-const {
-  state: prediction,
-  run: runPrediction,
-  reset: resetPrediction,
-} = useRequestState<PredictionResponse>();
-const {
-  state: features,
-  run: runFeatures,
-  reset: resetFeatures,
-} = useRequestState<AudioFeatures>();
-const {
-  state: charts,
-  run: runCharts,
-  reset: resetCharts,
-} = useRequestState<AudioCharts>();
+const upload = useRequestState<AudioUpload>();
+const prediction = useRequestState<PredictionResponse>();
+const features = useRequestState<AudioFeatures>();
+const charts = useRequestState<AudioCharts>();
 const file = shallowRef<File>();
 const featureSet = ref<FeatureSet>('basic');
 const resultViews = {
   prediction: {
     label: '识别结果',
     hint: '运行正式预测后，这里会显示匹配的游戏武器。',
+    actionLabel: '运行正式预测',
+    run: predictAudio,
+    request: prediction,
   },
-  charts: { label: '波形与频谱', hint: '生成图表后，这里会显示波形与频谱。' },
+  charts: {
+    label: '波形与频谱',
+    hint: '生成图表后，这里会显示波形与频谱。',
+    actionLabel: '查看波形与频谱',
+    run: loadCharts,
+    request: charts,
+  },
   features: {
     label: '特征数据',
     hint: '选择特征集合并开始分析，结果会显示在这里。',
+    actionLabel: '分析音频特征',
+    run: analyzeFeatures,
+    request: features,
   },
 } as const;
 const resultView = ref<keyof typeof resultViews>('prediction');
-const resultState = computed(
-  () => ({ prediction, charts, features })[resultView.value],
-);
+const activeResult = computed(() => resultViews[resultView.value]);
+const analysisRequests = [prediction, features, charts];
 const audioBusy = computed(
-  () =>
-    upload.loading || prediction.loading || features.loading || charts.loading,
+  () => upload.loading || analysisRequests.some((request) => request.loading),
 );
 
-watch(() => props.session, resetPrediction, { flush: 'sync' });
+watch(() => props.session, prediction.reset, { flush: 'sync' });
 
 function resetAnalysis() {
-  resetPrediction();
-  resetFeatures();
-  resetCharts();
+  analysisRequests.forEach((request) => request.reset());
 }
 
-async function requestAudio<T>(
-  audioId: string,
-  action: () => Promise<T>,
+function analyzeAudio<T>(
+  request: RequestState<T>,
+  action: (audioId: string) => Promise<T>,
   isCurrent = () => true,
 ) {
-  try {
-    return await action();
-  } catch (cause) {
-    if (
-      cause instanceof ApiError &&
-      cause.code === 'AUDIO_NOT_FOUND' &&
-      upload.data?.audio_id === audioId &&
-      isCurrent()
-    ) {
-      resetUpload();
-      resetAnalysis();
-      upload.error = '本次上传已失效，请点击「上传音频」重新上传。';
+  const audioId = upload.data?.audio_id;
+  if (!audioId) return;
+  void request.run(async () => {
+    try {
+      return await action(audioId);
+    } catch (cause) {
+      if (
+        cause instanceof ApiError &&
+        cause.code === 'AUDIO_NOT_FOUND' &&
+        upload.data?.audio_id === audioId &&
+        isCurrent()
+      ) {
+        upload.reset();
+        resetAnalysis();
+        upload.error = '本次上传已失效，请点击「上传音频」重新上传。';
+      }
+      throw cause;
     }
-    throw cause;
-  }
+  }, isCurrent);
 }
 
 function selectFile(event: Event) {
   const input = event.target as HTMLInputElement;
-  resetUpload();
+  upload.reset();
   resetAnalysis();
   resultView.value = 'prediction';
   [file.value] = input.files ?? [];
@@ -111,21 +108,19 @@ function uploadAudio() {
   const selectedFile = file.value;
   if (selectedFile) {
     resetAnalysis();
-    void runUpload(() => api.upload(selectedFile));
+    void upload.run(() => api.upload(selectedFile));
   }
 }
 
 function predictAudio() {
-  const audioId = upload.data?.audio_id;
   const session = props.session;
-  if (audioId) {
-    void runPrediction(async () => {
+  analyzeAudio(
+    prediction,
+    async (audioId) => {
       try {
-        return await requestAudio(
-          audioId,
-          () =>
-            session.predict(() => api.prediction({ audio_id: audioId }), true),
-          session.isCurrent,
+        return await session.predict(
+          () => api.prediction({ audio_id: audioId }),
+          true,
         );
       } catch (cause) {
         if (cause instanceof ApiError && cause.status === 501) {
@@ -136,24 +131,19 @@ function predictAudio() {
         }
         throw cause;
       }
-    }, session.isCurrent);
-  }
+    },
+    session.isCurrent,
+  );
 }
 
 function analyzeFeatures() {
-  const audioId = upload.data?.audio_id;
-  if (audioId)
-    void runFeatures(() =>
-      requestAudio(audioId, () =>
-        api.features(audioId, { feature_set: featureSet.value }),
-      ),
-    );
+  analyzeAudio(features, (audioId) =>
+    api.features(audioId, { feature_set: featureSet.value }),
+  );
 }
 
 function loadCharts() {
-  const audioId = upload.data?.audio_id;
-  if (audioId)
-    void runCharts(() => requestAudio(audioId, () => api.charts(audioId)));
+  analyzeAudio(charts, api.charts);
 }
 </script>
 
@@ -187,13 +177,7 @@ function loadCharts() {
           </ElButton>
         </div>
       </div>
-      <ElAlert
-        v-if="upload.error"
-        :title="upload.error"
-        type="error"
-        :closable="false"
-        show-icon
-      />
+      <StatusAlert :title="upload.error" />
       <p v-if="upload.data" class="upload-result" role="status">
         已上传 <strong>{{ upload.data.filename }}</strong> ·
         {{ upload.data.size_bytes }} 字节
@@ -218,60 +202,44 @@ function loadCharts() {
       </div>
 
       <div class="actions">
-        <ElButton
-          v-if="resultView === 'prediction'"
-          type="primary"
-          :disabled="!upload.data || (audioBusy && !prediction.loading)"
-          :loading="prediction.loading"
-          @click="predictAudio"
+        <ElSelect
+          v-if="resultView === 'features'"
+          v-model="featureSet"
+          aria-label="特征集合"
+          :disabled="audioBusy"
+          class="feature-select"
         >
-          运行正式预测
-        </ElButton>
+          <ElOption label="基础特征" value="basic" />
+          <ElOption label="基础特征与 MFCC" value="basic_mfcc" />
+        </ElSelect>
         <ElButton
-          v-else-if="resultView === 'charts'"
-          :disabled="!upload.data || (audioBusy && !charts.loading)"
-          :loading="charts.loading"
-          @click="loadCharts"
+          :key="resultView"
+          :type="resultView === 'prediction' ? 'primary' : undefined"
+          :disabled="
+            !upload.data || (audioBusy && !activeResult.request.loading)
+          "
+          :loading="activeResult.request.loading"
+          @click="activeResult.run"
         >
-          查看波形与频谱
+          {{ activeResult.actionLabel }}
         </ElButton>
-        <template v-else>
-          <ElSelect
-            v-model="featureSet"
-            aria-label="特征集合"
-            :disabled="audioBusy"
-            class="feature-select"
-          >
-            <ElOption label="基础特征" value="basic" />
-            <ElOption label="基础特征与 MFCC" value="basic_mfcc" />
-          </ElSelect>
-          <ElButton
-            :disabled="!upload.data || (audioBusy && !features.loading)"
-            :loading="features.loading"
-            @click="analyzeFeatures"
-          >
-            分析音频特征
-          </ElButton>
-        </template>
       </div>
 
       <div id="analysis-output" class="analysis-output">
-        <p v-if="resultState.loading" class="result-placeholder" role="status">
-          正在生成{{ resultViews[resultView].label }}…
+        <p
+          v-if="activeResult.request.loading"
+          class="result-placeholder"
+          role="status"
+        >
+          正在生成{{ activeResult.label }}…
         </p>
-        <ElAlert
-          v-else-if="resultState.error"
-          :title="resultState.error"
+        <StatusAlert
+          v-else-if="activeResult.request.error"
+          :title="activeResult.request.error"
           type="warning"
-          :closable="false"
-          show-icon
         />
-        <p v-else-if="!resultState.data" class="result-placeholder">
-          {{
-            upload.data
-              ? resultViews[resultView].hint
-              : '请先上传一段 MP3 音频。'
-          }}
+        <p v-else-if="!activeResult.request.data" class="result-placeholder">
+          {{ upload.data ? activeResult.hint : '请先上传一段 MP3 音频。' }}
         </p>
         <PredictionSummary
           v-else-if="resultView === 'prediction' && prediction.data"

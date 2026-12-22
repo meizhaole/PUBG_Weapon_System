@@ -21,9 +21,7 @@ const emit = defineEmits<{
 
 const sortBy = ref<WeaponSortField>('weapon_id');
 const descending = ref(false);
-const { state: catalog, run } = useRequestState<Weapon[]>({
-  preserveData: true,
-});
+const catalog = useRequestState<Weapon[]>({ preserveData: true });
 const hasFireRate = computed(() =>
   catalog.data?.some((weapon) => typeof weapon.fire_rate === 'number'),
 );
@@ -36,7 +34,7 @@ const categoryOptions = computed(() =>
 );
 
 function loadCatalog() {
-  return run(() =>
+  return catalog.run(() =>
     api.weapons({ sort_by: sortBy.value, descending: descending.value }),
   );
 }
@@ -76,20 +74,8 @@ const showManagement = computed(() => !!props.player && !denied.value);
 const lastCourseWeaponId = 6;
 const maxSafeInteger = Number.MAX_SAFE_INTEGER;
 const optionalNumberFields = [
-  {
-    key: 'damage',
-    name: 'damage',
-    label: '伤害',
-    step: 1,
-    max: maxSafeInteger,
-  },
-  {
-    key: 'fireRate',
-    name: 'fire_rate',
-    label: '射速',
-    step: 'any',
-    max: undefined,
-  },
+  { key: 'damage', name: 'damage', label: '伤害', integer: true },
+  { key: 'fireRate', name: 'fire_rate', label: '射速', integer: false },
 ] as const;
 const writeErrorHints = new Map([
   ['WEAPON_ID_CONFLICT', '请更换武器编号后重试。'],
@@ -196,7 +182,7 @@ function saveWeapon() {
   const form = draft.value;
   if (!form) return;
 
-  const { original, weaponId, damage, category, fireRate } = form;
+  const { original, weaponId, category } = form;
   const name = form.name.trim();
   if (!name) {
     operationError.value = '请输入武器名称。';
@@ -205,21 +191,20 @@ function saveWeapon() {
 
   const changes: WeaponPatch = {};
   if (name !== original?.weapon_name) changes.weapon_name = name;
-  if (damage !== (original?.damage ?? '')) {
-    if (damage !== '' && (!Number.isSafeInteger(damage) || damage < 0)) {
-      operationError.value = '伤害必须是非负整数。';
-      return;
-    }
-    changes.damage = damage === '' ? null : damage;
-  }
   if (category !== (original?.category ?? ''))
     changes.category = category || null;
-  if (fireRate !== (original?.fire_rate ?? '')) {
-    if (fireRate !== '' && (!Number.isFinite(fireRate) || fireRate < 0)) {
-      operationError.value = '射速必须是非负有限数值。';
+
+  for (const field of optionalNumberFields) {
+    const value = form[field.key];
+    if (value === (original?.[field.name] ?? '')) continue;
+    const valid = field.integer
+      ? Number.isSafeInteger(value)
+      : Number.isFinite(value);
+    if (value !== '' && (value < 0 || !valid)) {
+      operationError.value = `${field.label}必须是非负${field.integer ? '整数' : '有限数值'}。`;
       return;
     }
-    changes.fire_rate = fireRate === '' ? null : fireRate;
+    changes[field.name] = value === '' ? null : value;
   }
 
   if (original) {
@@ -480,8 +465,8 @@ function deleteWeapon() {
                 :name="field.name"
                 type="number"
                 min="0"
-                :max="field.max"
-                :step="field.step"
+                :max="field.integer ? maxSafeInteger : undefined"
+                :step="field.integer ? 1 : 'any'"
                 :disabled="saving"
               />
             </label>

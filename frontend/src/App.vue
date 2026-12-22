@@ -71,22 +71,10 @@ const capabilityLabels: Record<Capability, string> = {
   history: '历史记录',
 };
 
-const {
-  state: system,
-  run: runSystem,
-  reset: resetSystem,
-} = useRequestState<SystemStatus>();
+const system = useRequestState<SystemStatus>();
 const catalog = ref<Weapon[] | null>(null);
-const {
-  state: history,
-  run: runHistory,
-  reset: resetHistory,
-} = useRequestState<HistoryRecord[]>({ preserveData: true });
-const {
-  state: mock,
-  run: runMock,
-  reset: resetMock,
-} = useRequestState<PredictionResponse>();
+const history = useRequestState<HistoryRecord[]>({ preserveData: true });
+const mock = useRequestState<PredictionResponse>();
 const player = ref<Player | null>(null);
 const demoAvatars: Partial<Record<string, string>> = {
   '20260001': stockedPlayerAvatar,
@@ -117,20 +105,20 @@ function handleHashChange() {
 
 function setPlayer(nextPlayer: Player | null) {
   sessionId.value += 1;
-  resetMock();
-  resetHistory();
+  mock.reset();
+  history.reset();
   catalog.value = null;
   player.value = nextPlayer;
   playerNotice.value = '';
   if (nextPlayer) {
-    void runSystem(api.status);
+    void system.run(api.status);
     refreshHistory();
     const focusHeading = !restoringSession.value;
     void nextTick(() => revealView(focusHeading));
     return;
   }
 
-  resetSystem();
+  system.reset();
   const { pathname, search, hash } = window.location;
   if (hash) {
     window.history.replaceState(window.history.state, '', pathname + search);
@@ -173,7 +161,7 @@ function refreshHistory(id = sessionId.value) {
   const playerId = player.value?.player_id;
   if (!playerId) return;
 
-  void runHistory(
+  void history.run(
     async () => {
       try {
         return await api.history(playerId);
@@ -231,7 +219,7 @@ const predictionSession = computed(() => {
 
 function predictMock() {
   const session = predictionSession.value;
-  void runMock(
+  void mock.run(
     () => session.predict(api.mockPrediction, false),
     session.isCurrent,
   );
@@ -362,7 +350,7 @@ onUnmounted(() => window.removeEventListener('hashchange', handleHashChange));
               <ElButton
                 size="small"
                 :loading="system.loading"
-                @click="runSystem(api.status)"
+                @click="system.run(api.status)"
               >
                 刷新
               </ElButton>

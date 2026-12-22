@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { Inventory, PredictionResponse } from './types';
-import { weaponPhotos } from './weaponPhotos';
+import WeaponPhoto from './WeaponPhoto.vue';
 
 const props = defineProps<{
   result: PredictionResponse;
@@ -26,12 +26,6 @@ const weaponDetails = computed(() => {
     });
   }
   return details;
-});
-const photo = computed(() => {
-  const { prediction, weapon } = props.result;
-  if (!prediction.ok || prediction.label === 'nogun' || !weapon)
-    return undefined;
-  return weaponPhotos.get(weapon.weapon_name.trim().toUpperCase());
 });
 </script>
 
@@ -69,16 +63,10 @@ const photo = computed(() => {
           </div>
         </dl>
       </div>
-      <figure v-if="photo" class="weapon-photo">
-        <img
-          :src="photo.image"
-          :alt="`${result.weapon?.weapon_name} 游戏图鉴`"
-          decoding="async"
-        />
-        <figcaption>
-          <a :href="photo.source" target="_blank" rel="noopener">PUBG Planet</a>
-        </figcaption>
-      </figure>
+      <WeaponPhoto
+        v-if="result.weapon && result.prediction.label !== 'nogun'"
+        :name="result.weapon.weapon_name"
+      />
     </div>
   </div>
 </template>
@@ -94,34 +82,5 @@ const photo = computed(() => {
 .prediction-info {
   flex: 2 1 240px;
   min-width: 0;
-}
-
-.weapon-photo {
-  flex: 1 1 200px;
-  min-width: 0;
-  max-width: 345px;
-  margin: 0;
-}
-
-.weapon-photo img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 5 / 2;
-  padding: 6px;
-  object-fit: contain;
-  background: #fcfcfa;
-  border-radius: 3px;
-}
-
-.weapon-photo figcaption {
-  margin-top: 6px;
-  color: var(--muted);
-  font-size: 0.75rem;
-  line-height: 1.5;
-}
-
-.weapon-photo a {
-  color: var(--accent-hover);
-  text-underline-offset: 2px;
 }
 </style>
