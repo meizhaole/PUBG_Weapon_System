@@ -77,6 +77,28 @@ function resetAnalysis() {
   resetCharts();
 }
 
+async function requestAudio<T>(
+  audioId: string,
+  action: () => Promise<T>,
+  isCurrent = () => true,
+) {
+  try {
+    return await action();
+  } catch (cause) {
+    if (
+      cause instanceof ApiError &&
+      cause.code === 'AUDIO_NOT_FOUND' &&
+      upload.data?.audio_id === audioId &&
+      isCurrent()
+    ) {
+      resetUpload();
+      resetAnalysis();
+      upload.error = '本次上传已失效，请点击「上传音频」重新上传。';
+    }
+    throw cause;
+  }
+}
+
 function selectFile(event: Event) {
   const input = event.target as HTMLInputElement;
   resetUpload();
@@ -99,9 +121,11 @@ function predictAudio() {
   if (audioId) {
     void runPrediction(async () => {
       try {
-        return await session.predict(
-          () => api.prediction({ audio_id: audioId }),
-          true,
+        return await requestAudio(
+          audioId,
+          () =>
+            session.predict(() => api.prediction({ audio_id: audioId }), true),
+          session.isCurrent,
         );
       } catch (cause) {
         if (cause instanceof ApiError && cause.status === 501) {
@@ -120,13 +144,16 @@ function analyzeFeatures() {
   const audioId = upload.data?.audio_id;
   if (audioId)
     void runFeatures(() =>
-      api.features(audioId, { feature_set: featureSet.value }),
+      requestAudio(audioId, () =>
+        api.features(audioId, { feature_set: featureSet.value }),
+      ),
     );
 }
 
 function loadCharts() {
   const audioId = upload.data?.audio_id;
-  if (audioId) void runCharts(() => api.charts(audioId));
+  if (audioId)
+    void runCharts(() => requestAudio(audioId, () => api.charts(audioId)));
 }
 </script>
 
