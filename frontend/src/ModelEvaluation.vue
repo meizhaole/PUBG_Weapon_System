@@ -2,51 +2,68 @@
 import { ElTag } from 'element-plus';
 import { computed, ref } from 'vue';
 import metricsCsv from '../../outputs/formal/metrics.csv?raw';
+import distanceCsv from '../../outputs/distance/metrics.csv?raw';
 import StatusAlert from './StatusAlert.vue';
 
 const figures = import.meta.glob<string>(
-  '../../outputs/formal/figures/*_confusion.png',
+  '../../outputs/{formal,distance}/figures/*_confusion.png',
   { eager: true, query: '?url', import: 'default' },
 );
 
 // 最后一列是 CSV 引号包裹的 JSON 参数，只读取其前面的标量列。
 const scalarColumns =
   'experiment,feature_set,n_features,accuracy,macro_precision,macro_recall,macro_f1,cv_macro_f1,selected_for_demo';
-const [header, ...lines] = metricsCsv.trim().split(/\r?\n/);
-const rows = lines.map((line) => {
-  const [name, featureSet, featureCount, ...scalarValues] = line.split(',', 9);
-  const metrics = scalarValues
-    .slice(0, 4)
-    .map((value) => (value.trim() ? Number(value) : NaN));
-  const count = Number(featureCount);
-  const selected = scalarValues[5];
-  if (
-    !name ||
-    !featureSet ||
-    !Number.isSafeInteger(count) ||
-    count < 1 ||
-    metrics.length !== 4 ||
-    !metrics.every((value) => value >= 0 && value <= 1) ||
-    (selected !== 'True' && selected !== 'False')
-  )
-    return null;
+function parseExperiments(csv: string) {
+  const [header, ...lines] = csv.trim().split(/\r?\n/);
+  const rows = lines.map((line) => {
+    const [name, featureSet, featureCount, ...scalarValues] = line.split(
+      ',',
+      9,
+    );
+    const metrics = scalarValues
+      .slice(0, 4)
+      .map((value) => (value.trim() ? Number(value) : NaN));
+    const count = Number(featureCount);
+    const selected = scalarValues[5];
+    if (
+      !name ||
+      !featureSet ||
+      !Number.isSafeInteger(count) ||
+      count < 1 ||
+      metrics.length !== 4 ||
+      !metrics.every((value) => value >= 0 && value <= 1) ||
+      (selected !== 'True' && selected !== 'False')
+    )
+      return null;
 
-  return { name, featureSet, count, metrics, selected: selected === 'True' };
-});
-const experiments =
-  header === `${scalarColumns},best_params` && rows.every((row) => row !== null)
+    return { name, featureSet, count, metrics, selected: selected === 'True' };
+  });
+  return header === `${scalarColumns},best_params` &&
+    rows.every((row) => row !== null)
     ? rows
     : [];
-const selectedExperiment = ref(
-  experiments.find((experiment) => experiment.selected)?.name ??
-    experiments[0]?.name ??
-    '',
-);
+}
+const tasks = {
+  formal: { title: '武器识别', rows: parseExperiments(metricsCsv) },
+  distance: { title: '距离估计', rows: parseExperiments(distanceCsv) },
+};
+const task = ref<keyof typeof tasks>('formal');
+const experiments = computed(() => tasks[task.value].rows);
+const selectedExperiment = ref('');
 const failedFigure = ref('');
+function selectTask(key: keyof typeof tasks) {
+  task.value = key;
+  failedFigure.value = '';
+  selectedExperiment.value =
+    experiments.value.find((row) => row.selected)?.name ??
+    experiments.value[0]?.name ??
+    '';
+}
+selectTask('formal');
 const figure = computed(() => {
   const url =
     figures[
-      `../../outputs/formal/figures/${selectedExperiment.value}_confusion.png`
+      `../../outputs/${task.value}/figures/${selectedExperiment.value}_confusion.png`
     ];
   return url === failedFigure.value ? undefined : url;
 });
@@ -62,15 +79,41 @@ const percent = new Intl.NumberFormat('zh-CN', {
     <div class="section-header">
       <div>
         <h1 id="evaluation-heading" class="view-title" tabindex="-1">
-          正式模型评估
+          模型评估 · {{ tasks[task].title }}
         </h1>
-        <p>表中是正式测试集指标，演示模型按训练集交叉验证的 Macro F1 选定。</p>
+        <p v-if="task === 'formal'">
+          表中是正式测试集指标，演示模型按训练集交叉验证的 Macro F1 选定。
+        </p>
+        <p v-else>
+          表中是六个标注距离档位的独立测试结果；无标注无枪声样本已排除。
+        </p>
       </div>
     </div>
 
+    <div class="view-switcher" role="group" aria-label="评估任务">
+      <button
+        v-for="(item, key) in tasks"
+        :key="key"
+        type="button"
+        :aria-pressed="task === key"
+        @click="selectTask(key)"
+      >
+        {{ item.title }}
+      </button>
+    </div>
+    <p v-if="task === 'distance'" class="distance-note">
+      按 0m、50m、100m、200m、400m、600m 六档评估，不含无枪声样本。只有
+      AKM、M416 和 M24 的录音覆盖全部六档，其他枪型只有 0m
+      档；独立测试的分枪型命中率分别是 AKM 95.76%、M416 92.05%、M24 63.01%。M24
+      表现较弱，勿用总体准确率代替逐枪评估。
+    </p>
     <StatusAlert
       v-if="!experiments.length"
-      title="无法读取正式评估指标，请检查交付的 metrics.csv。"
+      :title="
+        task === 'distance'
+          ? '无法读取距离模型指标，请检查 outputs/distance/metrics.csv。'
+          : '无法读取正式评估指标，请检查交付的 metrics.csv。'
+      "
       type="warning"
     />
     <template v-else>
@@ -90,9 +133,9 @@ const percent = new Intl.NumberFormat('zh-CN', {
             <tr v-for="experiment in experiments" :key="experiment.name">
               <th scope="row">
                 <code>{{ experiment.name }}</code>
-                <ElTag v-if="experiment.selected" size="small" type="success"
-                  >演示模型</ElTag
-                >
+                <ElTag v-if="experiment.selected" size="small" type="success">{{
+                  task === 'distance' ? '距离模型' : '演示模型'
+                }}</ElTag>
               </th>
               <td>
                 <code>{{ experiment.featureSet }}</code> ·
@@ -128,7 +171,7 @@ const percent = new Intl.NumberFormat('zh-CN', {
           <img
             :key="figure"
             :src="figure"
-            :alt="`${selectedExperiment} 的混淆矩阵`"
+            :alt="`${tasks[task].title} · ${selectedExperiment} 的混淆矩阵`"
             width="2240"
             height="1920"
             loading="lazy"
@@ -177,7 +220,8 @@ a {
   margin-inline: auto;
 }
 
-figcaption {
+figcaption,
+.distance-note {
   margin-top: 8px;
   color: var(--muted);
   font-size: 0.9rem;

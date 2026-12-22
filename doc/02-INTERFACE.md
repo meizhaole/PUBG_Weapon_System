@@ -99,10 +99,11 @@ def mock_prediction() -> PredictionResult:
     ...
 ~~~
 
-- C 可以用课程训练 CSV 拟合基线，用课程测试 CSV 做最终评估。部署模型使用 B 正式特征流程生成的训练输入。保留课程 `weapon` 列的全部 38 类标签，用已约定的声学列作为模型输入。文件名、距离 `distance_m` 和 `distance_label`、方向 `direction`、样本编号用于追溯或评估分析。
+- 武器分类使用 `weapon` 标签。另一个独立距离分类器把 `distance_label` 当作目标标签，使用相同的 10 维基础声学特征或 36 维 basic_mfcc 声学特征作为输入。`filename`、`distance_m`、方向和样本编号只用于溯源，不进入声学特征。无距离标注的 `nogun` 不用于距离训练。
 - C 在 `outputs/formal/models/` 成对交付模型与元数据，部署时复制到项目根目录的 `models/`。模型包含预处理和分类器。元数据至少含 `model_name`、`feature_set` 和有序 `feature_columns`。C 同步交付评估结果和依赖版本，正式评估图表位于 `outputs/formal/figures/`。
 - `predict_mp3()` 按元数据调用 B，按有序列名组装单条输入。文件、解码、模型和特征错误通过失败的 `PredictionResult` 返回，缺列或非有限特征值也按失败处理。A 展示错误并跳过库存查询和历史写入。
 - `mock_prediction()` 已可独立联调，固定返回 `m4`，模型名为 `mock`，置信度为 `None`。正式预测使用成对部署的模型文件。字段定义见 [04-DATA_SCHEMA.md](04-DATA_SCHEMA.md#predictionresult)。
+- 正式武器预测沿用原结果字段。配套距离模型另返回 `distance_label` 与展示文本 `distance_text`，例如 `50m`、`50m 左右`。无枪声不作距离估计。将武器模型复制到 `models/`，将距离模型复制到 `models/distance/`。
 
 ## 5. A 的 Python 接口
 

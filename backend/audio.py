@@ -127,7 +127,12 @@ def predict_audio(
     label = result["label"]
     if player is not None and label:
         filename = get_audio_filename(request, body.audio_id)
-        manager.add_history(player.player_id, filename, label)
+        manager.add_history(
+            player.player_id,
+            filename,
+            label,
+            distance_label=result.get("distance_label"),
+        )
     return response
 
 

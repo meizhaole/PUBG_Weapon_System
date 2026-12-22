@@ -62,6 +62,7 @@ const capabilityLabels: Record<Capability, string> = {
   upload: '音频上传',
   mock_prediction: '模拟预测',
   prediction: '正式预测',
+  distance_prediction: '距离估计',
   audio_features: '音频特征',
   audio_charts: '波形与频谱',
   weapon_catalog: '武器查询',

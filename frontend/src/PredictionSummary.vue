@@ -46,6 +46,16 @@ const weaponDetails = computed(() => {
               : (result.weapon?.weapon_name ?? '武器库暂无资料。')
           }}
         </p>
+        <p
+          v-if="
+            result.prediction.model_name !== 'mock' &&
+            result.prediction.label !== 'nogun'
+          "
+          class="result-distance"
+        >
+          预估距离
+          <strong>{{ result.prediction.distance_text ?? '暂无法估计' }}</strong>
+        </p>
         <dl class="result-details">
           <div>
             <dt>原始标签</dt>
@@ -58,7 +68,7 @@ const weaponDetails = computed(() => {
             <dd>{{ value }}</dd>
           </div>
           <div v-if="result.prediction.confidence !== null">
-            <dt>置信度</dt>
+            <dt>武器置信度</dt>
             <dd>{{ result.prediction.confidence }}</dd>
           </div>
         </dl>
@@ -82,5 +92,21 @@ const weaponDetails = computed(() => {
 .prediction-info {
   flex: 2 1 240px;
   min-width: 0;
+}
+
+.result-distance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.result-distance strong {
+  color: var(--accent-hover);
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
 }
 </style>

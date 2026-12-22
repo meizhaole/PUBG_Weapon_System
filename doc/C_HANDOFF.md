@@ -10,13 +10,14 @@
 
 ## 正式训练与部署
 
-交付的正式模型已训练完成。按照 [首次安装](../README.md#首次安装) 准备环境，再将 `outputs/formal/models/` 中的 `best_model.joblib` 和 `feature_columns.json` [成对复制](../README.md#部署正式模型)到项目根目录的 `models/`。仅部署时可直接使用这两个产物。
+武器与距离是两个独立的分类模型。按照[部署正式模型](../README.md#部署正式模型)，将 `outputs/formal/models/` 中的武器模型复制到 `models/`，把 `outputs/distance/models/` 中的距离模型复制到 `models/distance/`。
 
 把课程录音放在 `data/gun_sound_v2/gun_sound_train/` 和 `data/gun_sound_v2/gun_sound_test/`。目录在别处时，给批量命令指定 `--audio-root`。从项目根目录执行：
 
 ```powershell
 python -m algorithms.batch_extract --feature-set basic_mfcc
 python -m algorithms.train --train outputs/features/train_basic_mfcc.csv --test outputs/features/test_basic_mfcc.csv --source audio_reextracted --extractor-config outputs/features/feature_config.json --output outputs/formal
+python -m algorithms.train --target distance_label
 ```
 
 批量提取生成两份 CSV、各自的失败记录及 `feature_config.json` 清单。正式训练核对两份表的摘要、提取器版本和 38 类原始标签。任一批完全失败时没有可供本轮训练使用的清单。文件名、距离、方向和编号用于追溯。
@@ -27,7 +28,7 @@ python -m algorithms.train --train outputs/features/train_basic_mfcc.csv --test 
 
 ## 正式预测
 
-`predict_mp3(path) -> PredictionResult` 保留五个字段、原始标签和独立的 `mock_prediction()`。预测前检查模型摘要、提取器版本及有序特征列，置信度取预测类别的概率。部署配套模型后，预测成功时 HTTP 接口返回 `200`。缺少任一模型文件时返回 `501`，模型文件或提取版本不匹配时返回 `422`，应部署配套产物。
+`predict_mp3(path) -> PredictionResult` 保留原武器预测结果。距离模型可用时再返回 `distance_label` 和 `distance_text`；只根据声学特征估计，不读取文件名。无枪声不输出距离，缺少可选距离模型不影响武器预测。独立测试指标、分枪型差异和限制见[距离模型交接报告](../outputs/distance/交接结果.md)。
 
 `nogun` 由页面按现有规则展示。提取器版本仅跟踪音频解码和特征计算，绘图变动不影响已部署模型的校验。
 
@@ -40,7 +41,7 @@ python -m unittest discover -s tests -p '*checks.py' -v
 python -m scripts.verify_handoff
 ```
 
-接口测试覆盖模拟、B 的图形与基础特征接口、标签映射，以及 C 的预测契约和失败分支。用真实 MP3 进行页面验收时，上传指定样本并核对原始标签。完整 MFCC 实验和样本结果见 [正式模型交接结果](正式模型交接结果.md)。
+接口测试包括 `tests/distance_checks.py`，涵盖六档预测、伪造距离文件名以及旧模型和无枪声兼容性。模型指标和数据限制见[距离模型交接报告](../outputs/distance/交接结果.md)。
 
 ## 课程基线产物范围
 

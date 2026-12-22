@@ -37,7 +37,7 @@ const featureSet = ref<FeatureSet>('basic');
 const resultViews = {
   prediction: {
     label: '识别结果',
-    hint: '运行正式预测后，这里会显示匹配的游戏武器。',
+    hint: '运行正式预测后，这里会显示游戏武器和估计的距离档位。',
     actionLabel: '运行正式预测',
     run: predictAudio,
     request: prediction,

@@ -5,13 +5,14 @@ import json
 import logging
 from io import BytesIO
 from pathlib import Path
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 import joblib
 import numpy as np
 import pandas as pd
 
 from .audio_features import extract_features, feature_extractor_signature
+from .distance_labels import DISTANCE_LABELS, format_distance
 
 ROOT = Path(__file__).resolve().parents[1]
 PREDICTION_PENDING = "C 的正式预测尚未接入。"
@@ -24,14 +25,18 @@ class PredictionResult(TypedDict):
     confidence: float | None
     model_name: str | None
     error: str | None
+    distance_label: NotRequired[str]
+    distance_text: NotRequired[str]
 
 
 class _PredictionError(ValueError):
     """可返回给调用方的预测错误。"""
 
 
-def _load():
+def _load(target="weapon"):
     models = ROOT / "models"
+    if target == "distance_label":
+        models = models / "distance"
     try:
         meta_text = (models / "feature_columns.json").read_text(encoding="utf-8")
         model_bytes = (models / "best_model.joblib").read_bytes()
@@ -44,6 +49,9 @@ def _load():
         raise _PredictionError("模型元数据不是有效的 JSON。") from exc
     if not isinstance(meta, dict):
         raise _PredictionError("模型元数据必须是 JSON 对象。")
+    # 早期武器模型没有 target，距离模型必须显式标注训练目标。
+    if meta.get("target", "weapon") != target:
+        raise _PredictionError("模型分类目标与部署位置不一致。")
     columns = meta.get("feature_columns")
     if (
         not isinstance(meta.get("model_name"), str)
@@ -79,20 +87,39 @@ def _load():
         raise _PredictionError("模型与元数据的特征列顺序不一致。")
     if hasattr(model, "n_features_in_") and model.n_features_in_ != len(columns):
         raise _PredictionError("模型与元数据的特征数量不一致。")
+    if target == "distance_label" and (
+        meta.get("labels") != list(DISTANCE_LABELS)
+        or set(getattr(model, "classes_", ())) != set(DISTANCE_LABELS)
+    ):
+        raise _PredictionError("距离模型与约定的六个档位不一致。")
     return model, meta
 
 
-def is_prediction_available() -> bool:
+def is_prediction_available(target="weapon") -> bool:
     """检查当前部署的正式模型是否可读取并通过配对校验。"""
     try:
-        _load()
+        _load(target)
     except Exception:  # noqa: BLE001 - 状态探测将模型错误视为不可用
         return False
     return True
 
 
+def _predict_label(model, meta, features):
+    columns = meta["feature_columns"]
+    missing = [c for c in columns if c not in features]
+    if missing:
+        raise _PredictionError(f"特征缺列：{', '.join(missing)}")
+    row = pd.DataFrame([[features[c] for c in columns]], columns=columns)
+    if not np.isfinite(row.to_numpy()).all():
+        raise _PredictionError("特征数值无效")
+    label = str(model.predict(row)[0])
+    if not label.strip():
+        raise _PredictionError("模型返回空标签")
+    return label, row
+
+
 def predict_mp3(audio_path: str) -> PredictionResult:
-    result = {
+    result: PredictionResult = {
         "ok": False,
         "label": None,
         "confidence": None,
@@ -108,22 +135,21 @@ def predict_mp3(audio_path: str) -> PredictionResult:
         ):
             raise _PredictionError("请选择非空的 MP3 文件。")
         model, meta = _load()
+        distance_model = None
+        feature_set = meta["feature_set"]
+        if (ROOT / "models/distance").is_dir():
+            try:
+                distance_model, distance_meta = _load("distance_label")
+                # basic_mfcc 包含全部基础特征，两项预测共用一次提取。
+                if distance_meta["feature_set"] == "basic_mfcc":
+                    feature_set = "basic_mfcc"
+            except Exception:
+                LOGGER.warning("距离模型不可用，仅识别武器。", exc_info=True)
         try:
-            features = extract_features(audio_path, meta["feature_set"])
+            features = extract_features(audio_path, feature_set)
         except (OSError, ValueError) as exc:
             raise _PredictionError("无法读取或提取 MP3 特征，请检查音频文件。") from exc
-        missing = [c for c in meta["feature_columns"] if c not in features]
-        if missing:
-            raise _PredictionError(f"特征缺列：{', '.join(missing)}")
-        row = pd.DataFrame(
-            [[features[c] for c in meta["feature_columns"]]],
-            columns=meta["feature_columns"],
-        )
-        if not np.isfinite(row.to_numpy()).all():
-            raise _PredictionError("特征数值无效")
-        label = str(model.predict(row)[0])
-        if not label.strip():
-            raise _PredictionError("模型返回空标签")
+        label, row = _predict_label(model, meta, features)
         confidence = (
             float(model.predict_proba(row)[0][list(model.classes_).index(label)])
             if hasattr(model, "predict_proba")
@@ -136,6 +162,12 @@ def predict_mp3(audio_path: str) -> PredictionResult:
         result.update(
             ok=True, label=label, confidence=confidence, model_name=meta["model_name"]
         )
+        if label != "nogun" and distance_model is not None and features["rms_mean"] > 0:
+            try:
+                tier, _ = _predict_label(distance_model, distance_meta, features)
+                result.update(distance_label=tier, distance_text=format_distance(tier))
+            except Exception:
+                LOGGER.warning("距离估计失败，仅返回武器结果。", exc_info=True)
     except NotImplementedError as exc:
         result["error"] = (
             PREDICTION_PENDING

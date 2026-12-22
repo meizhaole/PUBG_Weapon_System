@@ -27,7 +27,8 @@ from sklearn.metrics import (
 from sklearn.model_selection import GridSearchCV, StratifiedGroupKFold, StratifiedKFold
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import StandardScaler
+from sklearn.preprocessing import PowerTransformer, StandardScaler
+from sklearn.svm import SVC
 from threadpoolctl import threadpool_limits
 
 from .audio_features import (
@@ -35,6 +36,7 @@ from .audio_features import (
     FeatureSet,
     feature_extractor_signature,
 )
+from .distance_labels import DISTANCE_LABELS
 
 MFCC_COLUMNS = tuple(f"mfcc_{i:02d}_{s}" for i in range(1, 14) for s in ("mean", "std"))
 COURSE_LABELS = frozenset(
@@ -104,6 +106,17 @@ def validate_table(frame, columns):
         raise ValueError("声学特征含空值或非有限值")
 
 
+def distance_rows(frame):
+    """只保留有距离标注的枪声；保留源表行号以供复查。"""
+    if "distance_label" not in frame or "weapon" not in frame:
+        raise ValueError("距离训练需要 weapon 和 distance_label 列")
+    rows = frame.loc[frame.weapon.ne("nogun") & frame.distance_label.notna()]
+    unknown = set(rows.distance_label) - set(DISTANCE_LABELS)
+    if unknown:
+        raise ValueError(f"未知距离档位：{sorted(unknown)}")
+    return rows
+
+
 def run(
     train_path,
     test_path,
@@ -112,11 +125,21 @@ def run(
     group_column=None,
     feature_set=None,
     extractor_config=None,
+    target="weapon",
 ):
     started = time.time()
     if source not in ("course_csv", "audio_reextracted"):
         raise ValueError("未知的训练数据来源")
+    if target not in ("weapon", "distance_label"):
+        raise ValueError("未知的分类目标")
+    distance = target == "distance_label"
     output = Path(output)
+    if distance and output.resolve() in (
+        ROOT,
+        ROOT / "outputs/formal",
+        ROOT / "outputs/course_baseline",
+    ):
+        raise ValueError("请将距离模型输出到独立目录，避免覆盖武器模型")
     train_data = Path(train_path).read_bytes()
     test_data = Path(test_path).read_bytes()
     train_digest = hashlib.sha256(train_data).hexdigest()
@@ -140,12 +163,22 @@ def run(
             raise ValueError("特征提取清单只包含 basic，请重新提取 basic_mfcc")
     tr = pd.read_csv(BytesIO(train_data))
     te = pd.read_csv(BytesIO(test_data))
+    train_total, test_total = len(tr), len(te)
+    if distance:
+        tr, te = distance_rows(tr), distance_rows(te)
     validate_table(tr, BASIC_FEATURE_COLUMNS)
     validate_table(te, BASIC_FEATURE_COLUMNS)
-    y = tr.weapon.astype(str)
+    y = tr[target].astype(str)
+    truth = te[target].astype(str)
     labels = sorted(y.unique())
-    test_labels = set(te.weapon.astype(str))
-    if formal:
+    test_labels = set(truth)
+    if distance:
+        for name, actual in (("训练集", set(labels)), ("测试集", test_labels)):
+            missing = [label for label in DISTANCE_LABELS if label not in actual]
+            if missing:
+                raise ValueError(f"{name}缺少距离档位：{', '.join(missing)}")
+        labels = list(DISTANCE_LABELS)
+    elif formal:
         for name, actual in (("训练集", set(labels)), ("测试集", test_labels)):
             if actual != COURSE_LABELS:
                 missing = ", ".join(sorted(COURSE_LABELS - actual)) or "无"
@@ -180,7 +213,7 @@ def run(
     for fold, (_, val_idx) in enumerate(folds):
         assignments[val_idx] = fold
     fold_table = pd.DataFrame(
-        {"row_index": tr.index, "weapon": y, "validation_fold": assignments}
+        {"row_index": tr.index, target: y, "validation_fold": assignments}
     )
     if "filename" in tr:
         fold_table["filename"] = tr.filename
@@ -238,6 +271,15 @@ def run(
             },
         ),
     }
+    if distance:
+        # 每个训练折独立拟合变换，避免用验证样本估计响度等特征的分布。
+        grids["SVM"] = (
+            Pipeline([("scale", PowerTransformer()), ("classifier", SVC())]),
+            {
+                "classifier__C": [10, 100, 1000],
+                "classifier__gamma": ["scale", 0.003, 0.01, 0.05],
+            },
+        )
     for current_feature_set, columns in feature_sets.items():
         for model_name, (pipeline, grid) in grids.items():
             name = f"{model_name}_{current_feature_set}"
@@ -263,6 +305,7 @@ def run(
     selected_name, selected_set, selected_columns, selected_search = winner
     model_dir = output / "models"
     meta = {
+        "target": target,
         "model_name": selected_name,
         "feature_set": selected_set,
         "feature_columns": selected_columns,
@@ -285,7 +328,6 @@ def run(
     results = []
     for name, evaluated_feature_set, columns, search in searches:
         prediction = search.predict(te[columns])
-        truth = te.weapon.astype(str)
         precision, recall, f1, _ = precision_recall_fscore_support(
             truth, prediction, labels=labels, average="macro", zero_division=0
         )
@@ -311,11 +353,12 @@ def run(
                 truth, prediction, labels=labels, output_dict=True, zero_division=0
             )
         ).T.to_csv(output / f"{name}_per_class.csv")
-        pd.DataFrame({"weapon": truth, "prediction": prediction}).to_csv(
-            output / f"{name}_predictions.csv", index=False
-        )
+        predictions = pd.DataFrame({target: truth, "prediction": prediction})
+        if distance and "filename" in te:
+            predictions.insert(0, "filename", te.filename)
+        predictions.to_csv(output / f"{name}_predictions.csv", index=False)
         normalized = cm / np.maximum(cm.sum(axis=1, keepdims=True), 1)
-        fig, ax = plt.subplots(figsize=(14, 12))
+        fig, ax = plt.subplots(figsize=(7, 6) if distance else (14, 12))
         im = ax.imshow(normalized, vmin=0, vmax=1, cmap="Blues")
         ax.set(
             xticks=range(len(labels)),
@@ -324,10 +367,12 @@ def run(
             yticklabels=labels,
             xlabel="Predicted label",
             ylabel="True label",
-            title=f"{name} | test n={len(te)} | row-normalized confusion",
+            title=f"Distance | {name} | test n={len(te)}"
+            if distance
+            else f"{name} | test n={len(te)} | row-normalized confusion",
         )
-        plt.setp(ax.get_xticklabels(), rotation=90)
-        ax.tick_params(labelsize=8)
+        plt.setp(ax.get_xticklabels(), rotation=0 if distance else 90)
+        ax.tick_params(labelsize=10 if distance else 8)
         for i, j in zip(*np.nonzero(cm)):
             ax.text(
                 j,
@@ -335,7 +380,7 @@ def run(
                 str(cm[i, j]),
                 ha="center",
                 va="center",
-                fontsize=6,
+                fontsize=11 if distance else 6,
                 color="white" if normalized[i, j] > 0.5 else "black",
             )
         fig.colorbar(im, ax=ax, label="Fraction within true class", shrink=0.8)
@@ -359,11 +404,14 @@ def run(
         print("RESULT", json.dumps(row), flush=True)
     pd.DataFrame(results).to_csv(output / "metrics.csv", index=False)
     audit = {
+        "target": target,
         "train_rows": len(tr),
         "test_rows": len(te),
+        "train_excluded": train_total - len(tr),
+        "test_excluded": test_total - len(te),
         "labels": labels,
-        "train_counts": y.value_counts().sort_index().to_dict(),
-        "test_counts": te.weapon.value_counts().sort_index().to_dict(),
+        "train_counts": y.value_counts().reindex(labels).to_dict(),
+        "test_counts": truth.value_counts().reindex(labels).to_dict(),
         "group_column": group_column,
         "group_status": "explicit source groups supplied"
         if group_column
@@ -378,6 +426,11 @@ def run(
         "source": source,
         "seconds": time.time() - started,
     }
+    if distance:
+        counts = tr.groupby("weapon").distance_label.nunique()
+        audit["weapons_with_all_distances"] = sorted(
+            counts[counts == len(labels)].index
+        )
     save_json(output / "data_audit.json", audit)
     model_dir.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=model_dir) as directory:
@@ -407,16 +460,11 @@ def train(feature_set: FeatureSet = "basic") -> None:
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument(
-        "--train", type=Path, default=ROOT / "data/train_selected_features.csv"
-    )
-    p.add_argument(
-        "--test", type=Path, default=ROOT / "data/test_selected_features.csv"
-    )
-    p.add_argument("--output", type=Path, default=ROOT / "outputs/course_baseline")
-    p.add_argument(
-        "--source", choices=["course_csv", "audio_reextracted"], default="course_csv"
-    )
+    p.add_argument("--target", choices=["weapon", "distance_label"], default="weapon")
+    p.add_argument("--train", type=Path)
+    p.add_argument("--test", type=Path)
+    p.add_argument("--output", type=Path)
+    p.add_argument("--source", choices=["course_csv", "audio_reextracted"])
     p.add_argument(
         "--group-column", help="仅接受经人工确认的原始录音来源组；不把样本编号当作来源"
     )
@@ -425,17 +473,31 @@ if __name__ == "__main__":
         "--extractor-config", type=Path, help="批量提取生成的清单 JSON；正式训练必填"
     )
     args = p.parse_args()
+    distance_task = args.target == "distance_label"
+    source = args.source or ("audio_reextracted" if distance_task else "course_csv")
+    if source == "audio_reextracted":
+        tables = ROOT / "outputs/features"
+        suffix = "basic_mfcc.csv"
+        if not args.extractor_config and not args.train and not args.test:
+            args.extractor_config = tables / "feature_config.json"
+    else:
+        tables = ROOT / "data"
+        suffix = "selected_features.csv"
+    default_output = "distance" if distance_task else "course_baseline"
+    if distance_task and source == "course_csv":
+        default_output = "distance_baseline"
     config = (
         json.loads(args.extractor_config.read_text(encoding="utf-8"))
         if args.extractor_config
         else None
     )
     run(
-        args.train,
-        args.test,
-        args.output,
-        args.source,
+        args.train or tables / f"train_{suffix}",
+        args.test or tables / f"test_{suffix}",
+        args.output or ROOT / "outputs" / default_output,
+        source,
         args.group_column,
         args.feature_set,
         config,
+        target=args.target,
     )

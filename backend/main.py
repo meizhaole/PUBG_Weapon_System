@@ -55,6 +55,9 @@ def system_status() -> Success[StatusData]:
                 "upload": "available",
                 "mock_prediction": "available",
                 "prediction": "available" if is_prediction_available() else "pending",
+                "distance_prediction": "available"
+                if is_prediction_available("distance_label")
+                else "pending",
                 "audio_features": "available",
                 "audio_charts": "available",
                 "weapon_catalog": "available",

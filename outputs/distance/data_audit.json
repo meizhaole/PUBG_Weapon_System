@@ -1,0 +1,44 @@
+{
+  "target": "distance_label",
+  "train_rows": 1271,
+  "test_rows": 861,
+  "train_excluded": 46,
+  "test_excluded": 17,
+  "labels": [
+    "0m",
+    "50m",
+    "100m",
+    "200m",
+    "400m",
+    "600m"
+  ],
+  "train_counts": {
+    "0m": 594,
+    "50m": 120,
+    "100m": 140,
+    "200m": 128,
+    "400m": 141,
+    "600m": 148
+  },
+  "test_counts": {
+    "0m": 419,
+    "50m": 80,
+    "100m": 80,
+    "200m": 88,
+    "400m": 105,
+    "600m": 89
+  },
+  "group_column": null,
+  "group_status": "original recording provenance unconfirmed; sample-level split may overestimate generalization",
+  "train_test_identical_feature_rows": 0,
+  "seed": 2026,
+  "folds": 3,
+  "selection_metric": "macro_f1",
+  "source": "audio_reextracted",
+  "seconds": 16.62879967689514,
+  "weapons_with_all_distances": [
+    "ak",
+    "m24",
+    "m4"
+  ]
+}
