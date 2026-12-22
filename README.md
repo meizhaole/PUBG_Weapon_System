@@ -50,7 +50,7 @@ npm.cmd run dev
 
 ## 演示账号与库存
 
-首次运行 FastAPI 前，将课程 `Arms.xlsx` 放到 `data/`。使用下面的课堂演示账号登录。预配账号覆盖课程目录的三个武器类别，每类一把。
+课程表 `data/Arms.xlsx` 随仓库提供。首次运行 FastAPI 后，使用下面的课堂演示账号登录。预配账号覆盖课程目录的三个武器类别，每类一把。
 
 | 玩家账号 | 演示密码 | 初始库存 | 右上角头像 |
 | --- | --- | --- | --- |
@@ -80,7 +80,7 @@ npm.cmd --prefix frontend ci
 ### 换一台电脑复现
 
 1. 取得包含最新提交的完整仓库。Vue 构建需要仓库根目录 `outputs/formal/` 中已提交的指标与图片。
-2. 从组内课程资料取得 `Arms.xlsx`，放到 `data/Arms.xlsx`。模型交接检查另需 `data/gun_sound_v2/gun_sound_test/m4_0m_center_0366.mp3`。网页可从任意本地路径上传课程 MP3。两份原始课程 CSV 用于重跑基线训练。
+2. 课程表和录音随仓库下载。模型交接检查使用 `data/gun_sound_v2/gun_sound_test/m4_0m_center_0366.mp3`。网页可从任意本地路径上传课程 MP3。两份原始课程 CSV 用于重跑基线训练。
 3. 按上文安装依赖，按下文成对复制模型，再按[日常启动](#日常启动)运行。首次运行由本机生成演示玩家和库存，已有 `data/state.json` 可直接沿用。
 4. 在项目根目录运行 `python verify_handoff.py`，再打开 Vue，验证同一 MP3 的图表、特征、正式预测与本人历史。[完整检查命令](#联调验证)
 
@@ -117,7 +117,7 @@ Copy-Item -LiteralPath 'outputs/formal/models/best_model.joblib', 'outputs/forma
 
 ## 课程数据与交接产物
 
-`data/` 使用原有的 `Arms.xlsx`、`train_selected_features.csv` 和 `test_selected_features.csv`。原始录音放在 `data/gun_sound_v2/`，保留 `gun_sound_train/` 和 `gun_sound_test/`。克隆仓库后，按组内约定另行取得课程数据。
+仓库的 `data/` 包含 `Arms.xlsx`、`train_selected_features.csv` 和 `test_selected_features.csv`。原始录音放在 `data/gun_sound_v2/` 的 `gun_sound_train/` 和 `gun_sound_test/` 子目录。
 
 课程演示可以先把少量老师提供的测试 MP3 集中到本地文件夹，在现有页面点“选择 MP3 文件”上传。[音频演示方案](doc/02-INTERFACE.md#课程演示的音频选择)
 
