@@ -2,6 +2,7 @@
   "name": "pubg-weapon-system",
   "private": true,
   "scripts": {
+    "preflight": "python check_demo.py",
     "start": "python -m uvicorn backend.main:app"
   }
 }
