@@ -10,6 +10,8 @@ __pycache__/
 !/data/train_selected_features.csv
 !/data/test_selected_features.csv
 /data/*.json
+# 课程原始录音留在本地，不随 Git 分发。
+/data/gun_sound_v2/
 /models/*
 !/models/.gitkeep
 # 忽略新增的本地运行产物，已跟踪的课程交付件仍随仓库分发。

@@ -24,7 +24,7 @@ flowchart LR
 | `doc/` | 按阅读顺序编号的入门指南与对接规范 |
 | `algorithms/` | B 的音频特征、批量提取和绘图，C 的模型训练和预测 |
 | `scripts/` | 演示预检和模型交接验收 |
-| `config/label_map.json`、`data/` | 标签映射、课程 Excel、两份课程 CSV 和原始录音目录 |
+| `config/label_map.json`、`data/` | 标签映射、课程 Excel、两份课程 CSV；原始录音目录本地保留、不入库 |
 | `models/`、`outputs/formal/` | 本地模型部署目录、交付的正式模型对与评估结果 |
 | `tests/`、`TODO.md` | 原有接口检查、V2 HTTP 联调检查和项目待办 |
 
@@ -81,7 +81,7 @@ npm.cmd --prefix frontend ci
 ### 换一台电脑复现
 
 1. 取得包含最新提交的完整仓库。Vue 构建需要仓库根目录 `outputs/formal/` 中已提交的指标与图片。
-2. 课程表和录音随仓库下载。模型交接检查使用 `data/gun_sound_v2/gun_sound_test/m4_0m_center_0366.mp3`。网页可从任意本地路径上传课程 MP3。两份原始课程 CSV 用于重跑基线训练。
+2. 课程表和两份课程 CSV 随仓库下载；原始录音按组内约定取得，放在 `data/gun_sound_v2/`。模型交接检查使用 `data/gun_sound_v2/gun_sound_test/m4_0m_center_0366.mp3`。网页可从任意本地路径上传课程 MP3。两份原始课程 CSV 用于重跑基线训练。
 3. 按上文安装依赖，按下文成对复制模型。激活 `pubg-team` 后，在项目根目录运行 `npm.cmd run preflight`。预检会逐项检查课程表和演示 MP3 是否存在且非空，并验证正式模型能否配对和加载。失败时按输出路径处理，通过后再按[日常启动](#日常启动)运行。首次运行由本机生成演示玩家和库存，已有 `data/state.json` 可直接沿用。
 4. 在项目根目录运行 `python -m scripts.verify_handoff`，再打开 Vue，验证同一 MP3 的图表、特征、正式预测与本人历史。[完整检查命令](#联调验证)
 
@@ -121,7 +121,7 @@ Copy-Item -LiteralPath 'outputs/formal/models/best_model.joblib', 'outputs/forma
 
 ## 课程数据与交接产物
 
-仓库的 `data/` 包含 `Arms.xlsx`、`train_selected_features.csv` 和 `test_selected_features.csv`。原始录音放在 `data/gun_sound_v2/` 的 `gun_sound_train/` 和 `gun_sound_test/` 子目录。
+仓库的 `data/` 包含 `Arms.xlsx`、`train_selected_features.csv` 和 `test_selected_features.csv`。原始录音不纳入仓库，需按组内约定取得后放在 `data/gun_sound_v2/` 的 `gun_sound_train/` 和 `gun_sound_test/` 子目录；该目录已加入 `.gitignore`。
 
 课程演示可以先把少量老师提供的测试 MP3 集中到本地文件夹，在现有页面点“选择 MP3 文件”上传。[音频演示方案](doc/02-INTERFACE.md#课程演示的音频选择)
 
