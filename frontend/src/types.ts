@@ -39,10 +39,6 @@ export interface AudioUpload {
   size_bytes: number;
 }
 
-export interface PredictionRequest {
-  audio_id: string;
-}
-
 export interface PredictionResult {
   ok: boolean;
   label: string | null;
@@ -57,10 +53,6 @@ export interface PredictionResponse {
 }
 
 export type FeatureSet = 'basic' | 'basic_mfcc';
-
-export interface FeatureRequest {
-  feature_set?: FeatureSet;
-}
 
 export interface AudioFeatures {
   feature_set: FeatureSet;
@@ -96,20 +88,6 @@ export interface WeaponSortOptions {
 }
 
 export type Inventory = Record<string, number>;
-
-export interface InventoryUpdate {
-  ammo: number;
-}
-
-export interface PlayerCreate {
-  nickname: string;
-  password: string;
-}
-
-export interface PlayerLogin {
-  player_id: string;
-  password: string;
-}
 
 export interface Player {
   player_id: string;

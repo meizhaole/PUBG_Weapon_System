@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ElButton } from 'element-plus';
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, ref, toRefs, watch } from 'vue';
 import { api, ApiError } from './api';
 import StatusAlert from './StatusAlert.vue';
 import type { Inventory, Player, Weapon } from './types';
+import { useRequestState } from './useRequestState';
 import WeaponPhoto from './WeaponPhoto.vue';
 
 const props = defineProps<{ player: Player; weapons: Weapon[] | null }>();
@@ -15,8 +16,8 @@ const emit = defineEmits<{
 const selectedWeaponId = ref<number | ''>('');
 const ammo = ref<number | string>('');
 const ammoInput = ref<HTMLInputElement | null>(null);
-const busy = ref(false);
-const error = ref('');
+const request = useRequestState<void>({ fallbackError: '库存操作失败。' });
+const { loading: busy, error } = toRefs(request);
 const feedback = ref('');
 const maxAmmo = Number.MAX_SAFE_INTEGER;
 const selectedWeapon = computed(() =>
@@ -46,23 +47,21 @@ watch(selectedWeapon, (weapon) => {
   if (!weapon) selectedWeaponId.value = '';
 });
 
-async function perform(action: () => Promise<Inventory>, notice: string) {
-  busy.value = true;
+function perform(action: () => Promise<Inventory>, notice: string) {
+  const playerId = props.player.player_id;
   feedback.value = '';
-  error.value = '';
-  try {
-    const inventory = await action();
-    emit('updated', props.player.player_id, inventory);
-    feedback.value = notice;
-  } catch (cause) {
-    if (cause instanceof ApiError && cause.status === 401) {
-      emit('expired', props.player.player_id);
-    } else {
-      error.value = cause instanceof Error ? cause.message : '库存操作失败。';
+  return request.run(async () => {
+    try {
+      emit('updated', playerId, await action());
+      feedback.value = notice;
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 401) {
+        emit('expired', playerId);
+      } else {
+        throw cause;
+      }
     }
-  } finally {
-    busy.value = false;
-  }
+  });
 }
 
 function save() {
@@ -79,10 +78,7 @@ function save() {
     return;
   }
   void perform(
-    () =>
-      api.saveInventory(props.player.player_id, weapon.weapon_id, {
-        ammo: amount,
-      }),
+    () => api.saveInventory(props.player.player_id, weapon.weapon_id, amount),
     updating.value
       ? `已更新 ${weapon.weapon_name} 的弹药。`
       : `已添加 ${weapon.weapon_name}。`,

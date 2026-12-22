@@ -46,14 +46,17 @@ const resultViews = {
     label: '波形与频谱',
     hint: '生成图表后，这里会显示波形与频谱。',
     actionLabel: '查看波形与频谱',
-    run: loadCharts,
+    run: () => analyzeAudio(charts, api.charts),
     request: charts,
   },
   features: {
     label: '特征数据',
     hint: '选择特征集合并开始分析，结果会显示在这里。',
     actionLabel: '分析音频特征',
-    run: analyzeFeatures,
+    run: () =>
+      analyzeAudio(features, (audioId) =>
+        api.features(audioId, featureSet.value),
+      ),
     request: features,
   },
 } as const;
@@ -118,10 +121,7 @@ function predictAudio() {
     prediction,
     async (audioId) => {
       try {
-        return await session.predict(
-          () => api.prediction({ audio_id: audioId }),
-          true,
-        );
+        return await session.predict(() => api.prediction(audioId), true);
       } catch (cause) {
         if (cause instanceof ApiError && cause.status === 501) {
           throw new Error(
@@ -134,16 +134,6 @@ function predictAudio() {
     },
     session.isCurrent,
   );
-}
-
-function analyzeFeatures() {
-  analyzeAudio(features, (audioId) =>
-    api.features(audioId, { feature_set: featureSet.value }),
-  );
-}
-
-function loadCharts() {
-  analyzeAudio(charts, api.charts);
 }
 </script>
 

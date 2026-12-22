@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ElButton } from 'element-plus';
-import { ref } from 'vue';
+import { ref, toRefs } from 'vue';
 import { api } from './api';
 import StatusAlert from './StatusAlert.vue';
 import type { Player } from './types';
+import { useRequestState } from './useRequestState';
 
 defineProps<{ notice: string; restoring: boolean }>();
 const emit = defineEmits<{ login: [player: Player] }>();
@@ -12,8 +13,8 @@ const mode = ref<'login' | 'register'>('login');
 const playerId = ref('');
 const nickname = ref('');
 const password = ref('');
-const busy = ref(false);
-const error = ref('');
+const request = useRequestState<void>();
+const { loading: busy, error } = toRefs(request);
 const createdPlayerId = ref('');
 const demoPassword = '666666';
 const demoAccounts = [
@@ -35,31 +36,19 @@ function fillDemoAccount(id: string) {
 }
 
 async function submit() {
-  busy.value = true;
-  error.value = '';
-  try {
+  await request.run(async () => {
     if (mode.value === 'register') {
-      const created = await api.createPlayer({
-        nickname: nickname.value,
-        password: password.value,
-      });
+      const created = await api.createPlayer(nickname.value, password.value);
       changeMode('login');
       playerId.value = created.player_id;
       createdPlayerId.value = created.player_id;
       nickname.value = '';
       return;
     }
-    const player = await api.login({
-      player_id: playerId.value,
-      password: password.value,
-    });
+    const player = await api.login(playerId.value, password.value);
     emit('login', player);
-  } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : '请求失败。';
-  } finally {
-    busy.value = false;
-    password.value = '';
-  }
+  });
+  password.value = '';
 }
 </script>
 

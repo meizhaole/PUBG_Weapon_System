@@ -72,6 +72,8 @@ const capabilityLabels: Record<Capability, string> = {
 };
 
 const system = useRequestState<SystemStatus>();
+const capabilityAvailable = (key: Capability) =>
+  system.data?.capabilities[key] === 'available';
 const catalog = ref<Weapon[] | null>(null);
 const history = useRequestState<HistoryRecord[]>({ preserveData: true });
 const mock = useRequestState<PredictionResponse>();
@@ -157,21 +159,21 @@ function expirePlayer(playerId: string, id: number) {
   }
 }
 
+function expireUnauthorized(cause: unknown, playerId: string, id: number) {
+  if (!(cause instanceof ApiError) || cause.status !== 401) return false;
+  expirePlayer(playerId, id);
+  return true;
+}
+
 function refreshHistory(id = sessionId.value) {
   const playerId = player.value?.player_id;
   if (!playerId) return;
-
   void history.run(
-    async () => {
-      try {
-        return await api.history(playerId);
-      } catch (cause) {
-        if (cause instanceof ApiError && cause.status === 401) {
-          expirePlayer(playerId, id);
-        }
+    () =>
+      api.history(playerId).catch((cause) => {
+        expireUnauthorized(cause, playerId, id);
         throw cause;
-      }
-    },
+      }),
     () => sessionId.value === id,
   );
 }
@@ -179,19 +181,15 @@ function refreshHistory(id = sessionId.value) {
 async function refreshPlayerInventory(id: number) {
   const currentPlayer = player.value;
   if (!currentPlayer) return;
-
+  const playerId = currentPlayer.player_id;
+  const isCurrent = () =>
+    sessionId.value === id && player.value === currentPlayer;
   try {
-    const inventory = await api.inventory(currentPlayer.player_id);
-    if (sessionId.value === id && player.value === currentPlayer)
-      updateInventory(currentPlayer.player_id, inventory);
+    const inventory = await api.inventory(playerId);
+    if (isCurrent()) updateInventory(playerId, inventory);
   } catch (cause) {
-    if (sessionId.value === id && player.value === currentPlayer) {
-      if (cause instanceof ApiError && cause.status === 401) {
-        expirePlayer(currentPlayer.player_id, id);
-      } else {
-        playerNotice.value = '当前玩家库存刷新失败，页面保留上次读取的库存。';
-      }
-    }
+    if (isCurrent() && !expireUnauthorized(cause, playerId, id))
+      playerNotice.value = '当前玩家库存刷新失败，页面保留上次读取的库存。';
   }
 }
 
@@ -362,17 +360,9 @@ onUnmounted(() => window.removeEventListener('hashchange', handleHashChange));
                 <dd>
                   <ElTag
                     size="small"
-                    :type="
-                      system.data.capabilities[key] === 'available'
-                        ? 'success'
-                        : 'info'
-                    "
+                    :type="capabilityAvailable(key) ? 'success' : 'info'"
                   >
-                    {{
-                      system.data.capabilities[key] === 'available'
-                        ? '可用'
-                        : '待接入'
-                    }}
+                    {{ capabilityAvailable(key) ? '可用' : '待接入' }}
                   </ElTag>
                 </dd>
               </div>

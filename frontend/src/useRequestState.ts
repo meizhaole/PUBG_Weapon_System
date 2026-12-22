@@ -2,7 +2,10 @@ import { shallowReactive } from 'vue';
 
 export type RequestState<T> = ReturnType<typeof useRequestState<T>>;
 
-export function useRequestState<T>({ preserveData = false } = {}) {
+export function useRequestState<T>({
+  preserveData = false,
+  fallbackError = '请求失败。',
+} = {}) {
   const state = shallowReactive({
     data: null as T | null,
     error: '',
@@ -31,7 +34,7 @@ export function useRequestState<T>({ preserveData = false } = {}) {
       if (canUpdate()) state.data = data;
     } catch (cause) {
       if (canUpdate()) {
-        state.error = cause instanceof Error ? cause.message : '请求失败。';
+        state.error = cause instanceof Error ? cause.message : fallbackError;
       }
     } finally {
       if (canUpdate()) state.loading = false;

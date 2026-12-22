@@ -60,7 +60,7 @@ interface WeaponDraft {
   name: string;
   damage: number | '';
   category: string;
-  fireRate: number | '';
+  fire_rate: number | '';
 }
 
 const managing = ref(false);
@@ -74,8 +74,8 @@ const showManagement = computed(() => !!props.player && !denied.value);
 const lastCourseWeaponId = 6;
 const maxSafeInteger = Number.MAX_SAFE_INTEGER;
 const optionalNumberFields = [
-  { key: 'damage', name: 'damage', label: '伤害', integer: true },
-  { key: 'fireRate', name: 'fire_rate', label: '射速', integer: false },
+  { key: 'damage', label: '伤害', integer: true },
+  { key: 'fire_rate', label: '射速', integer: false },
 ] as const;
 const writeErrorHints = new Map([
   ['WEAPON_ID_CONFLICT', '请更换武器编号后重试。'],
@@ -104,6 +104,14 @@ watch(
   },
 );
 
+const optionalWeaponFields = (
+  weapon: Weapon | null,
+): Pick<WeaponDraft, 'damage' | 'category' | 'fire_rate'> => ({
+  damage: weapon?.damage ?? '',
+  category: weapon?.category ?? '',
+  fire_rate: weapon?.fire_rate ?? '',
+});
+
 function editWeapon(weapon: Weapon | null) {
   operationError.value = '';
   feedback.value = '';
@@ -121,9 +129,7 @@ function editWeapon(weapon: Weapon | null) {
         ? highestCatalogId + 1
         : ''),
     name: weapon?.weapon_name ?? '',
-    damage: weapon?.damage ?? '',
-    category: weapon?.category ?? '',
-    fireRate: weapon?.fire_rate ?? '',
+    ...optionalWeaponFields(weapon),
   };
 }
 
@@ -131,9 +137,7 @@ function applyWeaponTemplate(weaponId: number) {
   const form = draft.value;
   const weapon = catalog.data?.find((entry) => entry.weapon_id === weaponId);
   if (!form || form.original || !weapon) return;
-  form.category = weapon.category ?? '';
-  form.damage = weapon.damage ?? '';
-  form.fireRate = weapon.fire_rate ?? '';
+  Object.assign(form, optionalWeaponFields(weapon));
 }
 
 function confirmDeletion(weapon: Weapon) {
@@ -182,7 +186,7 @@ function saveWeapon() {
   const form = draft.value;
   if (!form) return;
 
-  const { original, weaponId, category } = form;
+  const { original, category } = form;
   const name = form.name.trim();
   if (!name) {
     operationError.value = '请输入武器名称。';
@@ -196,7 +200,7 @@ function saveWeapon() {
 
   for (const field of optionalNumberFields) {
     const value = form[field.key];
-    if (value === (original?.[field.name] ?? '')) continue;
+    if (value === (original?.[field.key] ?? '')) continue;
     const valid = field.integer
       ? Number.isSafeInteger(value)
       : Number.isFinite(value);
@@ -204,35 +208,32 @@ function saveWeapon() {
       operationError.value = `${field.label}必须是非负${field.integer ? '整数' : '有限数值'}。`;
       return;
     }
-    changes[field.name] = value === '' ? null : value;
+    changes[field.key] = value === '' ? null : value;
   }
 
-  if (original) {
-    if (!Object.keys(changes).length) {
-      operationError.value = '请至少修改一项武器资料。';
-      return;
-    }
-    void saveChange(
-      () => api.updateWeapon(original.weapon_id, changes),
-      `已更新 ${name}。`,
-    );
-  } else if (
+  if (original && !Object.keys(changes).length) {
+    operationError.value = '请至少修改一项武器资料。';
+    return;
+  }
+  const weaponId = original?.weapon_id ?? form.weaponId;
+  if (
     weaponId === '' ||
-    !Number.isSafeInteger(weaponId) ||
-    weaponId < 1
+    (!original && (!Number.isSafeInteger(weaponId) || weaponId < 1))
   ) {
     operationError.value = '武器编号必须是正整数。';
-  } else {
-    void saveChange(
-      () =>
-        api.createWeapon({
-          ...changes,
-          weapon_id: weaponId,
-          weapon_name: name,
-        }),
-      `已新增 ${name}。`,
-    );
+    return;
   }
+  void saveChange(
+    () =>
+      original
+        ? api.updateWeapon(weaponId, changes)
+        : api.createWeapon({
+            ...changes,
+            weapon_id: weaponId,
+            weapon_name: name,
+          }),
+    `已${original ? '更新' : '新增'} ${name}。`,
+  );
 }
 
 function deleteWeapon() {
@@ -462,7 +463,7 @@ function deleteWeapon() {
               <input
                 v-model.number="draft[field.key]"
                 class="player-field"
-                :name="field.name"
+                :name="field.key"
                 type="number"
                 min="0"
                 :max="field.integer ? maxSafeInteger : undefined"

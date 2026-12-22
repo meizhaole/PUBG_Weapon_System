@@ -410,31 +410,32 @@ class WeaponManager:
     ) -> dict[int, int]:
         if type(ammo) is not int or ammo < 0:
             raise ValueError("弹药数必须是非负整数。")
-        with self._lock:
-            if weapon_id not in self._weapons:
-                raise KeyError(weapon_id)
-            player = self._roster.players[player_id]
-            inventory = {**player.inventory, weapon_id: ammo}
-            return self._save_inventory(player, inventory)
+        return self._change_inventory(player_id, weapon_id, ammo)
 
     def remove_inventory(self, player_id: str, weapon_id: int) -> dict[int, int]:
+        return self._change_inventory(player_id, weapon_id, None)
+
+    def _change_inventory(
+        self, player_id: str, weapon_id: int, ammo: int | None
+    ) -> dict[int, int]:
+        """在锁内基于最新名册快照修改并原子提交库存。"""
         with self._lock:
+            if ammo is not None and weapon_id not in self._weapons:
+                raise KeyError(weapon_id)
             player = self._roster.players[player_id]
             inventory = player.inventory.copy()
-            if weapon_id in inventory:
+            if ammo is None:
+                if weapon_id not in inventory:
+                    return inventory
                 del inventory[weapon_id]
-                return self._save_inventory(player, inventory)
-            return inventory
-
-    def _save_inventory(
-        self, player: Player, inventory: dict[int, int]
-    ) -> dict[int, int]:
-        players = {
-            **self._roster.players,
-            player.player_id: replace(player, inventory=inventory),
-        }
-        self._commit_players(replace(self._roster, players=players))
-        return inventory.copy()
+            else:
+                inventory[weapon_id] = ammo
+            players = {
+                **self._roster.players,
+                player_id: replace(player, inventory=inventory),
+            }
+            self._commit_players(replace(self._roster, players=players))
+            return inventory.copy()
 
     def add_history(
         self, player_id: str, audio_file: str, dataset_label: str

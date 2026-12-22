@@ -5,14 +5,10 @@ import type {
   AudioCharts,
   AudioFeatures,
   AudioUpload,
-  FeatureRequest,
+  FeatureSet,
   HistoryRecord,
   Inventory,
-  InventoryUpdate,
   Player,
-  PlayerCreate,
-  PlayerLogin,
-  PredictionRequest,
   PredictionResponse,
   SystemStatus,
   Weapon,
@@ -84,19 +80,22 @@ export const api = {
   deleteWeapon: (weaponId: number) =>
     request<null>(`/weapons/${weaponId}`, { method: 'DELETE' }),
   currentPlayer: () => request<Player>('/auth/me'),
-  login: (body: PlayerLogin) =>
-    request<Player>('/auth/login', jsonBody('POST', body)),
+  login: (playerId: string, password: string) =>
+    request<Player>(
+      '/auth/login',
+      jsonBody('POST', { player_id: playerId, password }),
+    ),
   logout: () => request<null>('/auth/logout', { method: 'POST' }),
-  createPlayer: (body: PlayerCreate) =>
-    request<Player>('/players', jsonBody('POST', body)),
+  createPlayer: (nickname: string, password: string) =>
+    request<Player>('/players', jsonBody('POST', { nickname, password })),
   inventory: (playerId: string) =>
     request<Inventory>(`${playerPath(playerId)}/inventory`),
   history: (playerId: string) =>
     request<HistoryRecord[]>(`${playerPath(playerId)}/history`),
-  saveInventory: (playerId: string, weaponId: number, body: InventoryUpdate) =>
+  saveInventory: (playerId: string, weaponId: number, ammo: number) =>
     request<Inventory>(
       `${playerPath(playerId)}/inventory/${weaponId}`,
-      jsonBody('PUT', body),
+      jsonBody('PUT', { ammo }),
     ),
   removeInventory: (playerId: string, weaponId: number) =>
     request<Inventory>(`${playerPath(playerId)}/inventory/${weaponId}`, {
@@ -104,12 +103,15 @@ export const api = {
     }),
   mockPrediction: () =>
     request<PredictionResponse>('/predictions/mock', { method: 'POST' }),
-  prediction: (body: PredictionRequest) =>
-    request<PredictionResponse>('/predictions', jsonBody('POST', body)),
-  features: (audioId: string, body: FeatureRequest) =>
+  prediction: (audioId: string) =>
+    request<PredictionResponse>(
+      '/predictions',
+      jsonBody('POST', { audio_id: audioId }),
+    ),
+  features: (audioId: string, featureSet?: FeatureSet) =>
     request<AudioFeatures>(
       `/audio/${encodeURIComponent(audioId)}/features`,
-      jsonBody('POST', body),
+      jsonBody('POST', { feature_set: featureSet }),
     ),
   charts: (audioId: string) =>
     request<AudioCharts>(`/audio/${encodeURIComponent(audioId)}/charts`),
