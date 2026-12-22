@@ -108,20 +108,19 @@ class InterfaceTests(unittest.TestCase):
             workbook.close()
 
             manager = WeaponManager(root)
-            weapon = manager.get_weapon_by_label("m4")
-            self.assertIsNotNone(weapon)
-            self.assertEqual(weapon.weapon_id, 2)
-            self.assertEqual(weapon.weapon_name, "M416")
-            snapshot = manager.get_weapon(2)
-            self.assertEqual(snapshot, weapon)
-            self.assertIsNot(snapshot, weapon)
-            kar = manager.get_weapon_by_label("kar")
-            self.assertIsNotNone(kar)
-            self.assertEqual(kar.weapon_id, 6)
-            self.assertEqual(kar.weapon_name, "98K")
-            self.assertEqual(manager.get_weapon(6), kar)
-            self.assertIsNone(manager.get_weapon_by_label("nogun"))
-            self.assertIsNone(manager.get_weapon_by_label("dbs"))
+            for label, number, name in (("m4", 2, "M416"), ("kar", 6, "98K")):
+                with self.subTest(label=label):
+                    weapon = manager.get_weapon_by_label(label)
+                    self.assertIsNotNone(weapon)
+                    self.assertEqual(
+                        (weapon.weapon_id, weapon.weapon_name), (number, name)
+                    )
+                    snapshot = manager.get_weapon(number)
+                    self.assertEqual(snapshot, weapon)
+                    self.assertIsNot(snapshot, weapon)
+            for label in ("nogun", "dbs"):
+                with self.subTest(label=label):
+                    self.assertIsNone(manager.get_weapon_by_label(label))
 
 
 if __name__ == "__main__":

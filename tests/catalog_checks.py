@@ -23,12 +23,18 @@ class CatalogChecks(unittest.TestCase):
         self.state_path = self.root / "data" / "state.json"
         self.catalog_path = self.root / "data" / "Arms.xlsx"
         self.label_path.write_text(json.dumps({"m4": 2, "extra": 9}), encoding="utf-8")
+        titles = ("M249", "M416", "M16A4", "AUG", "AKM", "98K")
+        self.write_catalog(
+            (number, title, 40)
+            for number, title in reversed(list(enumerate(titles, 1)))
+        )
+
+    def write_catalog(self, rows):
         with closing(Workbook()) as workbook:
             sheet = workbook.active
             sheet.append(("Number", "Name", "Damage"))
-            titles = ("M249", "M416", "M16A4", "AUG", "AKM", "98K")
-            for number, title in reversed(list(enumerate(titles, 1))):
-                sheet.append((number, title, 40))
+            for row in rows:
+                sheet.append(row)
             workbook.save(self.catalog_path)
 
     def start_manager(self):
@@ -38,6 +44,9 @@ class CatalogChecks(unittest.TestCase):
 
     def write_state(self, data):
         self.state_path.write_text(json.dumps(data), encoding="utf-8")
+
+    def read_state(self):
+        return json.loads(self.state_path.read_text(encoding="utf-8"))
 
     def test_crud_restores_changes_and_returns_snapshots(self):
         manager = self.start_manager()
@@ -96,32 +105,26 @@ class CatalogChecks(unittest.TestCase):
         self.assertEqual(self.state_path.read_bytes(), disk_before)
 
     def test_catalog_sorting_preserves_ties_and_nulls(self):
-        self.write_state(
+        weapons = {
+            str(number): {
+                "weapon_id": number,
+                "weapon_name": name,
+                "damage": damage,
+                "fire_rate": fire_rate,
+            }
+            for number, name, damage, fire_rate in (
+                (12, "Alpha", 20, 7.5),
+                (8, "alpha", 20, 7.5),
+                (7, "Banana", 0, 0),
+            )
+        }
+        weapons.update(
             {
-                "weapons": {
-                    "12": {
-                        "weapon_id": 12,
-                        "weapon_name": "Alpha",
-                        "damage": 20,
-                        "fire_rate": 7.5,
-                    },
-                    "8": {
-                        "weapon_id": 8,
-                        "weapon_name": "alpha",
-                        "damage": 20,
-                        "fire_rate": 7.5,
-                    },
-                    "7": {
-                        "weapon_id": 7,
-                        "weapon_name": "Banana",
-                        "damage": 0,
-                        "fire_rate": 0,
-                    },
-                    "10": {"weapon_id": 10, "weapon_name": "Cherry"},
-                    "9": {"weapon_id": 9, "weapon_name": "Zebra", "damage": None},
-                }
+                "10": {"weapon_id": 10, "weapon_name": "Cherry"},
+                "9": {"weapon_id": 9, "weapon_name": "Zebra", "damage": None},
             }
         )
+        self.write_state({"weapons": weapons})
         manager = self.start_manager()
         for field, ascending, descending in (
             ("weapon_id", [7, 8, 9, 10, 12], [12, 10, 9, 8, 7]),
@@ -137,14 +140,9 @@ class CatalogChecks(unittest.TestCase):
             manager.list_weapons(sort_by="unknown")
 
     def test_excel_invalid_damage_sorts_as_null_and_survives_catalog_write(self):
-        with closing(Workbook()) as workbook:
-            sheet = workbook.active
-            sheet.append(("Number", "Name", "Damage"))
-            sheet.append((1, "M249", "未录入"))
-            sheet.append((2, "M416", 40))
-            sheet.append((3, "M16A4", -1))
-            sheet.append((4, "AUG", True))
-            workbook.save(self.catalog_path)
+        self.write_catalog(
+            [(1, "M249", "未录入"), (2, "M416", 40), (3, "M16A4", -1), (4, "AUG", True)]
+        )
 
         manager = self.start_manager()
         for descending in (False, True):
@@ -169,12 +167,12 @@ class CatalogChecks(unittest.TestCase):
         with self.assertRaises(ValueError):
             manager.delete_weapon(2)
         manager.remove_inventory("20260001", 2)
-        state_before = json.loads(self.state_path.read_text(encoding="utf-8"))
+        state_before = self.read_state()
         state_before["custom_data"] = {"preserve": True}
         self.write_state(state_before)
         manager.load_data()
         manager.delete_weapon(2)
-        state_after = json.loads(self.state_path.read_text(encoding="utf-8"))
+        state_after = self.read_state()
         for key in (
             "players",
             "player_credentials",
@@ -246,7 +244,7 @@ class CatalogChecks(unittest.TestCase):
         manager = self.start_manager()
         manager.delete_weapon(7)
         self.assertEqual(manager.list_weapons(), [])
-        saved = json.loads(self.state_path.read_text(encoding="utf-8"))
+        saved = self.read_state()
         self.assertEqual(saved["weapons"], {})
         self.assertIs(saved["weapons_initialized"], True)
         self.assertEqual(self.start_manager().list_weapons(), [])
@@ -280,25 +278,19 @@ class CatalogChecks(unittest.TestCase):
         manager.add_weapon(Weapon(7, "并发目录项", None))
         barrier = Barrier(2, timeout=5)
 
-        def add_inventory():
+        def race(operation, conflict_error, *args):
             barrier.wait()
             try:
-                manager.set_inventory("20260002", 7, 0)
-            except KeyError:
-                return False
-            return True
-
-        def delete_weapon():
-            barrier.wait()
-            try:
-                manager.delete_weapon(7)
-            except ValueError:
+                operation(*args)
+            except conflict_error:
                 return False
             return True
 
         with ThreadPoolExecutor(max_workers=2) as executor:
-            add_result = executor.submit(add_inventory)
-            delete_result = executor.submit(delete_weapon)
+            add_result = executor.submit(
+                race, manager.set_inventory, KeyError, "20260002", 7, 0
+            )
+            delete_result = executor.submit(race, manager.delete_weapon, ValueError, 7)
             added = add_result.result(timeout=10)
             deleted = delete_result.result(timeout=10)
         self.assertNotEqual(added, deleted)

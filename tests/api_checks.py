@@ -30,6 +30,7 @@ class ApiTests(unittest.TestCase):
         self.project_dir = Path(self.enterContext(TemporaryDirectory()))
         (self.project_dir / "config").mkdir()
         (self.project_dir / "data").mkdir()
+        self.state_path = self.project_dir / "data" / "state.json"
         copyfile(
             Path(__file__).resolve().parents[1] / "config" / "label_map.json",
             self.project_dir / "config" / "label_map.json",
@@ -43,20 +44,30 @@ class ApiTests(unittest.TestCase):
         self.enterContext(patch("algorithms.predict.ROOT", self.project_dir))
         self.enterContext(patch.dict("os.environ", {"PUBG_CATALOG_ADMIN_IDS": ""}))
         self.app = create_app(self.project_dir)
-        self.client = self.enterContext(
-            TestClient(self.app, base_url="http://localhost/api/v2/")
-        )
+        self.client = self.enterContext(self.api_client(self.app))
+
+    def assert_status(self, response, status=200):
+        self.assertEqual(response.status_code, status, response.text)
+        return response
 
     def assert_api_error(self, response, status, code):
-        self.assertEqual(response.status_code, status, response.text)
-        self.assertEqual(response.json()["error"]["code"], code)
+        error = self.assert_status(response, status).json()["error"]
+        self.assertEqual(error["code"], code)
+        return error
+
+    @staticmethod
+    def api_client(app, *, raise_server_exceptions=True):
+        return TestClient(
+            app,
+            base_url="http://localhost/api/v2/",
+            raise_server_exceptions=raise_server_exceptions,
+        )
 
     def start_api_client(self, *, admin_ids="", raise_server_exceptions=True):
         with patch.dict("os.environ", {"PUBG_CATALOG_ADMIN_IDS": admin_ids}):
             return self.enterContext(
-                TestClient(
+                self.api_client(
                     create_app(self.project_dir),
-                    base_url="http://localhost/api/v2/",
                     raise_server_exceptions=raise_server_exceptions,
                 )
             )
@@ -65,15 +76,28 @@ class ApiTests(unittest.TestCase):
         response = client.post(
             "auth/login", json={"player_id": player_id, "password": password}
         )
-        self.assertEqual(response.status_code, 200, response.text)
+        return self.assert_status(response)
+
+    def upload_sample(self, client, filename, payload):
+        response = client.post("audio", files={"file": (filename, payload)})
+        return self.assert_status(response, 201).json()["data"]
 
     def upload_history_sample(self, client):
-        response = client.post(
-            "audio", files={"file": ("incoming/course.mp3", b"transport fixture")}
-        )
-        self.assertEqual(response.status_code, 201, response.text)
-        self.assertEqual(response.json()["data"]["filename"], "course.mp3")
-        return {"audio_id": response.json()["data"]["audio_id"]}
+        audio = self.upload_sample(client, "incoming/course.mp3", b"transport fixture")
+        self.assertEqual(audio["filename"], "course.mp3")
+        return {"audio_id": audio["audio_id"]}
+
+    def upload_silence(self):
+        with BytesIO() as payload:
+            sf.write(payload, np.zeros(4410, dtype=np.float32), 44100, format="MP3")
+            return self.upload_sample(self.client, "silence.mp3", payload.getvalue())
+
+    def read_state(self):
+        return json.loads(self.state_path.read_text(encoding="utf-8"))
+
+    def write_state(self, state, *, ensure_ascii=False):
+        data = json.dumps(state, ensure_ascii=ensure_ascii)
+        self.state_path.write_text(data, encoding="utf-8")
 
     @staticmethod
     def model_result(label, error=None):
@@ -106,8 +130,7 @@ class ApiTests(unittest.TestCase):
         )
         self.assert_api_error(self.client.get("weapons/99"), 404, "WEAPON_NOT_FOUND")
 
-        response = self.client.post("predictions/mock")
-        self.assertEqual(response.status_code, 200, response.text)
+        response = self.assert_status(self.client.post("predictions/mock"))
         result = response.json()["data"]
         self.assertEqual(
             result["prediction"],
@@ -123,9 +146,8 @@ class ApiTests(unittest.TestCase):
 
     def test_status_reports_available_formal_prediction(self):
         with patch("backend.main.is_prediction_available", return_value=True):
-            response = self.client.get("status")
+            response = self.assert_status(self.client.get("status"))
 
-        self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(
             response.json()["data"]["capabilities"]["prediction"], "available"
         )
@@ -144,24 +166,17 @@ class ApiTests(unittest.TestCase):
             ),
             encoding="utf-8",
         )
-        with BytesIO() as payload:
-            sf.write(payload, np.zeros(4410, dtype=np.float32), 44100, format="MP3")
-            upload = self.client.post(
-                "audio", files={"file": ("silence.mp3", payload.getvalue())}
-            )
-        self.assertEqual(upload.status_code, 201, upload.text)
+        upload = self.upload_silence()
         response = self.client.post(
-            "predictions", json={"audio_id": upload.json()["data"]["audio_id"]}
+            "predictions", json={"audio_id": upload["audio_id"]}
         )
 
-        self.assert_api_error(response, 501, "NOT_IMPLEMENTED")
-        self.assertEqual(response.json()["error"]["message"], "C 的正式预测尚未接入。")
+        error = self.assert_api_error(response, 501, "NOT_IMPLEMENTED")
+        self.assertEqual(error["message"], "C 的正式预测尚未接入。")
 
     def test_upload_reference_and_pending_integrations(self):
         payload = b"fixture for file transport only"
-        response = self.client.post("audio", files={"file": ("example.mp3", payload)})
-        self.assertEqual(response.status_code, 201, response.text)
-        audio = response.json()["data"]
+        audio = self.upload_sample(self.client, "example.mp3", payload)
         self.assertEqual(audio["filename"], "example.mp3")
         self.assertEqual(audio["size_bytes"], len(payload))
         audio_id = audio["audio_id"]
@@ -188,11 +203,7 @@ class ApiTests(unittest.TestCase):
         request = Request({"type": "http", "app": self.app})
         filenames = {}
         for payload in (b"first recording", b"second recording"):
-            uploaded = self.client.post(
-                "audio", files={"file": ("incoming/sample.mp3", payload)}
-            )
-            self.assertEqual(uploaded.status_code, 201, uploaded.text)
-            data = uploaded.json()["data"]
+            data = self.upload_sample(self.client, "incoming/sample.mp3", payload)
             audio_id = UUID(data["audio_id"])
             self.assertNotIn(audio_id, filenames)
             self.assertEqual(data["filename"], "sample.mp3")
@@ -222,39 +233,28 @@ class ApiTests(unittest.TestCase):
     def test_audio_filename_index_expires_on_app_restart(self):
         app = create_app(self.project_dir)
         request = Request({"type": "http", "app": app})
-        base_url = "http://localhost/api/v2/"
-        with TestClient(app, base_url=base_url) as client:
-            uploaded = client.post("audio", files={"file": ("sample.mp3", b"fixture")})
-            self.assertEqual(uploaded.status_code, 201, uploaded.text)
-            audio_id = UUID(uploaded.json()["data"]["audio_id"])
+        with self.api_client(app) as client:
+            uploaded = self.upload_sample(client, "sample.mp3", b"fixture")
+            audio_id = UUID(uploaded["audio_id"])
             self.assertEqual(get_audio_filename(request, audio_id), "sample.mp3")
             upload_dir = app.state.upload_dir
 
         self.assertFalse(upload_dir.exists())
         self.assertEqual(app.state.audio_index, {})
-        with TestClient(app, base_url=base_url) as restarted:
+        with self.api_client(app) as restarted:
             self.assertEqual(app.state.audio_index, {})
             with self.assertRaises(ApiError) as missing:
                 get_audio_filename(request, audio_id)
             self.assertEqual(missing.exception.status_code, 404)
             self.assertEqual(missing.exception.code, "AUDIO_NOT_FOUND")
-            response = restarted.get(f"audio/{audio_id}/charts")
-            self.assert_api_error(response, 404, "AUDIO_NOT_FOUND")
-            self.assertEqual(
-                missing.exception.detail, response.json()["error"]["message"]
+            error = self.assert_api_error(
+                restarted.get(f"audio/{audio_id}/charts"), 404, "AUDIO_NOT_FOUND"
             )
+            self.assertEqual(missing.exception.detail, error["message"])
 
     def test_valid_mp3_returns_basic_features(self):
-        with BytesIO() as payload:
-            sf.write(payload, np.zeros(4410, dtype=np.float32), 44100, format="MP3")
-            upload = self.client.post(
-                "audio", files={"file": ("silence.mp3", payload.getvalue())}
-            )
-        self.assertEqual(upload.status_code, 201, upload.text)
-        audio_id = upload.json()["data"]["audio_id"]
-
-        response = self.client.post(f"audio/{audio_id}/features")
-        self.assertEqual(response.status_code, 200, response.text)
+        audio_id = self.upload_silence()["audio_id"]
+        response = self.assert_status(self.client.post(f"audio/{audio_id}/features"))
         data = response.json()["data"]
         self.assertEqual(data["feature_set"], "basic")
         self.assertEqual(tuple(data["features"]), BASIC_FEATURE_COLUMNS)
@@ -267,16 +267,12 @@ class ApiTests(unittest.TestCase):
         samples = 0.5 * np.sin(2 * np.pi * tone_hz * time_axis)
         with BytesIO() as payload:
             sf.write(payload, samples, sample_rate, format="MP3")
-            upload = self.client.post(
-                "audio", files={"file": ("tone.mp3", payload.getvalue())}
-            )
+            upload = self.upload_sample(self.client, "tone.mp3", payload.getvalue())
             payload.seek(0)
             decoded, _ = sf.read(payload, dtype="float32")
-        self.assertEqual(upload.status_code, 201, upload.text)
-        audio_id = upload.json()["data"]["audio_id"]
-
-        response = self.client.get(f"audio/{audio_id}/charts")
-        self.assertEqual(response.status_code, 200, response.text)
+        response = self.assert_status(
+            self.client.get(f"audio/{upload['audio_id']}/charts")
+        )
         data = response.json()["data"]
         for name in ("waveform", "spectrum"):
             with self.subTest(chart=name):
@@ -337,10 +333,7 @@ class ApiTests(unittest.TestCase):
             401,
             "INVALID_CREDENTIALS",
         )
-        first_login = self.client.post(
-            "auth/login", json={"player_id": "20260001", "password": "666666"}
-        )
-        self.assertEqual(first_login.status_code, 200, first_login.text)
+        first_login = self.login_player(self.client, "20260001")
         self.assertIn("HttpOnly", first_login.headers["set-cookie"])
         self.assertEqual(
             first_login.json()["data"]["inventory"], {"1": 50, "2": 30, "6": 5}
@@ -357,9 +350,7 @@ class ApiTests(unittest.TestCase):
 
         self.assertEqual(self.client.post("auth/logout").json(), {"data": None})
         self.assert_api_error(self.client.get("auth/me"), 401, "UNAUTHENTICATED")
-        second_login = self.client.post(
-            "auth/login", json={"player_id": "20260002", "password": "666666"}
-        )
+        second_login = self.login_player(self.client, "20260002")
         self.assertEqual(second_login.json()["data"]["inventory"], {})
         self.assert_api_error(
             self.client.put(f"{first}/2", json={"ammo": 5}), 403, "FORBIDDEN"
@@ -378,28 +369,25 @@ class ApiTests(unittest.TestCase):
             self.client.put(f"{second}/2", json={"ammo": 0}).json(), {"data": {"2": 0}}
         )
         self.assertEqual(self.client.get(second).json(), {"data": {"2": 0}})
-        self.assertEqual(self.client.delete(f"{second}/2").json(), {"data": {}})
-        self.assertEqual(self.client.delete(f"{second}/2").json(), {"data": {}})
-        self.assertEqual(self.client.delete(f"{second}/99").json(), {"data": {}})
+        for weapon_id in (2, 2, 99):
+            self.assertEqual(
+                self.client.delete(f"{second}/{weapon_id}").json(), {"data": {}}
+            )
 
     def test_player_and_inventory_survive_restart(self):
         body = {"nickname": " 测试玩家 ", "password": "我的密码"}
-        registration = self.client.post("players", json=body)
-        self.assertEqual(registration.status_code, 201, registration.text)
+        registration = self.assert_status(self.client.post("players", json=body), 201)
         self.assertEqual(
             registration.json()["data"],
             {"player_id": "20260003", "nickname": "测试玩家", "inventory": {}},
         )
-        login = {"player_id": "20260003", "password": body["password"]}
-        self.assertEqual(self.client.post("auth/login", json=login).status_code, 200)
+        self.login_player(self.client, "20260003", body["password"])
         inventory_path = "players/20260003/inventory"
         self.assertEqual(
             self.client.put(f"{inventory_path}/6", json={"ammo": 12}).json(),
             {"data": {"6": 12}},
         )
-        state = json.loads(
-            (self.project_dir / "data" / "state.json").read_text(encoding="utf-8")
-        )
+        state = self.read_state()
         self.assertNotIn("password", state["players"]["20260003"])
         self.assertNotEqual(
             state["player_credentials"]["20260003"]["digest"], body["password"]
@@ -409,9 +397,7 @@ class ApiTests(unittest.TestCase):
             state["player_credentials"]["20260002"],
         )
         session_id = self.client.cookies.get("pubg_session")
-        with TestClient(
-            create_app(self.project_dir), base_url="http://localhost/api/v2/"
-        ) as restarted:
+        with self.api_client(create_app(self.project_dir)) as restarted:
             self.assert_api_error(
                 restarted.get(
                     "auth/me", headers={"Cookie": f"pubg_session={session_id}"}
@@ -419,7 +405,7 @@ class ApiTests(unittest.TestCase):
                 401,
                 "UNAUTHENTICATED",
             )
-            self.assertEqual(restarted.post("auth/login", json=login).status_code, 200)
+            self.login_player(restarted, "20260003", body["password"])
             self.assertEqual(restarted.get(inventory_path).json(), {"data": {"6": 12}})
 
     def test_weapon_catalog_returns_isolated_snapshots(self):
@@ -456,10 +442,10 @@ class ApiTests(unittest.TestCase):
 
         client = self.start_api_client(admin_ids=" 20260002, 20260003 ")
         password = "新玩家密码"
-        created = client.post(
-            "players", json={"nickname": "新玩家", "password": password}
+        created = self.assert_status(
+            client.post("players", json={"nickname": "新玩家", "password": password}),
+            201,
         )
-        self.assertEqual(created.status_code, 201, created.text)
         self.assertEqual(created.json()["data"]["player_id"], "20260003")
         self.login_player(client, "20260003", password)
         self.assert_api_error(client.post("weapons", json=body), 403, "FORBIDDEN")
@@ -471,8 +457,7 @@ class ApiTests(unittest.TestCase):
         client = self.start_api_client(admin_ids="20260002")
         self.login_player(client, "20260002")
         body = {"weapon_id": 7, "weapon_name": "测试目录项", "damage": 21}
-        created = client.post("weapons", json=body)
-        self.assertEqual(created.status_code, 201, created.text)
+        created = self.assert_status(client.post("weapons", json=body), 201)
         self.assertEqual(
             created.json(), {"data": {**body, "category": None, "fire_rate": None}}
         )
@@ -483,10 +468,9 @@ class ApiTests(unittest.TestCase):
                 409,
                 "WEAPON_ID_CONFLICT",
             )
-        changed = client.patch(
-            "weapons/7", json={"weapon_name": "改名", "damage": None}
+        changed = self.assert_status(
+            client.patch("weapons/7", json={"weapon_name": "改名", "damage": None})
         )
-        self.assertEqual(changed.status_code, 200, changed.text)
         self.assertEqual(
             changed.json(),
             {"data": {**created.json()["data"], "weapon_name": "改名", "damage": None}},
@@ -501,8 +485,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(client.put(inventory_path, json={"ammo": 0}).status_code, 200)
         self.assert_api_error(client.delete("weapons/3"), 409, "WEAPON_IN_INVENTORY")
         self.assertEqual(client.delete(inventory_path).status_code, 200)
-        deleted = client.delete("weapons/3")
-        self.assertEqual(deleted.status_code, 200, deleted.text)
+        deleted = self.assert_status(client.delete("weapons/3"))
         self.assertEqual(deleted.json(), {"data": None})
         restarted = self.start_api_client()
         self.assertEqual(restarted.get("weapons/7").json(), changed.json())
@@ -516,16 +499,13 @@ class ApiTests(unittest.TestCase):
             (8, "alpha", 5, 12.5),
             (9, "Beta", 5, None),
         ):
-            response = client.post(
-                "weapons",
-                json={
-                    "weapon_id": weapon_id,
-                    "weapon_name": name,
-                    "damage": damage,
-                    "fire_rate": fire_rate,
-                },
-            )
-            self.assertEqual(response.status_code, 201, response.text)
+            body = {
+                "weapon_id": weapon_id,
+                "weapon_name": name,
+                "damage": damage,
+                "fire_rate": fire_rate,
+            }
+            self.assert_status(client.post("weapons", json=body), 201)
 
         for payload in ({}, {"weapon_id": 8}, {"weapon_name": None}, {"damage": -1}):
             with self.subTest(payload=payload):
@@ -547,10 +527,8 @@ class ApiTests(unittest.TestCase):
             ("fire_rate", True, [8, 7, 1, 2, 3, 4, 5, 6, 9]),
         ):
             with self.subTest(sort_by=sort_by, descending=descending):
-                response = client.get(
-                    "weapons", params={"sort_by": sort_by, "descending": descending}
-                )
-                self.assertEqual(response.status_code, 200, response.text)
+                params = {"sort_by": sort_by, "descending": descending}
+                response = self.assert_status(client.get("weapons", params=params))
                 self.assertEqual(
                     [weapon["weapon_id"] for weapon in response.json()["data"]],
                     expected,
@@ -562,12 +540,7 @@ class ApiTests(unittest.TestCase):
 
     def test_inventory_mutations_return_their_own_commit(self):
         player_id = "20260002"
-        self.assertEqual(
-            self.client.post(
-                "auth/login", json={"player_id": player_id, "password": "666666"}
-            ).status_code,
-            200,
-        )
+        self.login_player(self.client, player_id)
         manager = self.app.state.weapon_manager
         store = manager.set_inventory
         url = f"players/{player_id}/inventory/2"
@@ -596,7 +569,7 @@ class ApiTests(unittest.TestCase):
                     resume_first.set()
                 response = response_future.result(timeout=10)
 
-            self.assertEqual(response.status_code, 200, response.text)
+            self.assert_status(response)
             self.assertEqual(response.json(), {"data": expected})
             self.assertEqual(manager.get_inventory(player_id), {2: 11})
 
@@ -648,8 +621,7 @@ class ApiTests(unittest.TestCase):
                 self.subTest(label=label),
                 patch("backend.audio.predict_mp3", return_value=result),
             ):
-                response = client.post("predictions", json=body)
-                self.assertEqual(response.status_code, 200, response.text)
+                response = self.assert_status(client.post("predictions", json=body))
                 weapon = (
                     client.get(f"weapons/{weapon_id}").json()["data"]
                     if weapon_id
@@ -659,8 +631,7 @@ class ApiTests(unittest.TestCase):
                     response.json(), {"data": {"prediction": result, "weapon": weapon}}
                 )
 
-        response = client.get(first_history)
-        self.assertEqual(response.status_code, 200, response.text)
+        response = self.assert_status(client.get(first_history))
         records = response.json()["data"]
         self.assertEqual(len(records), 4)
         for expected_id, (record, (label, weapon_id)) in enumerate(
@@ -705,8 +676,9 @@ class ApiTests(unittest.TestCase):
             "backend.audio.predict_mp3", return_value=self.model_result("m4")
         ) as predict:
             for headers in ({}, {"Cookie": "pubg_session=expired"}):
-                response = client.post("predictions", json=body, headers=headers)
-                self.assertEqual(response.status_code, 200, response.text)
+                response = self.assert_status(
+                    client.post("predictions", json=body, headers=headers)
+                )
                 self.assertEqual(response.json()["data"]["prediction"]["label"], "m4")
             self.assertEqual(predict.call_count, 2)
 
@@ -723,9 +695,10 @@ class ApiTests(unittest.TestCase):
                     return_value=self.model_result(None, message),
                 ),
             ):
-                response = client.post("predictions", json=body)
-                self.assert_api_error(response, status, code)
-                self.assertEqual(response.json()["error"]["message"], message)
+                error = self.assert_api_error(
+                    client.post("predictions", json=body), status, code
+                )
+                self.assertEqual(error["message"], message)
         self.assert_api_error(
             client.post("predictions", json={"audio_id": str(uuid4())}),
             404,
@@ -773,14 +746,13 @@ class ApiTests(unittest.TestCase):
 
     def test_history_endpoint_fills_missing_optional_legacy_fields(self):
         manager = self.app.state.weapon_manager
-        state = json.loads(manager.state_path.read_text(encoding="utf-8"))
+        state = self.read_state()
         state["history"] = [{"history_id": 4, "player_id": "20260001"}]
-        manager.state_path.write_text(json.dumps(state), encoding="utf-8")
+        self.write_state(state, ensure_ascii=True)
         manager.load_data()
         state_before = manager.state_path.read_bytes()
         self.login_player(self.client, "20260001")
-        response = self.client.get("players/20260001/history")
-        self.assertEqual(response.status_code, 200, response.text)
+        response = self.assert_status(self.client.get("players/20260001/history"))
         self.assertEqual(
             response.json(),
             {
@@ -866,11 +838,9 @@ class ApiTests(unittest.TestCase):
     def test_history_ids_resume_after_restart_and_reconcile_old_counter(self):
         manager = self.app.state.weapon_manager
         first = manager.add_history("20260001", "first.mp3", "m4")
-        state = json.loads(manager.state_path.read_text(encoding="utf-8"))
+        state = self.read_state()
         state["next_history_id"] = 1
-        manager.state_path.write_text(
-            json.dumps(state, ensure_ascii=False), encoding="utf-8"
-        )
+        self.write_state(state)
 
         restarted = WeaponManager(self.project_dir)
         restarted.load_data()
@@ -924,13 +894,11 @@ class ApiTests(unittest.TestCase):
             },
             "custom_data": {"preserve": True},
         }
-        manager.state_path.write_text(
-            json.dumps(old_state, ensure_ascii=False), encoding="utf-8"
-        )
+        self.write_state(old_state)
         manager.load_data()
 
         record = manager.add_history("20260001", "legacy.mp3", "m4")
-        state = json.loads(manager.state_path.read_text(encoding="utf-8"))
+        state = self.read_state()
 
         self.assertEqual(record["history_id"], 1)
         self.assertEqual(state["history"], [record])
@@ -950,16 +918,14 @@ class ApiTests(unittest.TestCase):
             "players": {"20260009": {"nickname": "已有玩家", "inventory": {"2": 0}}},
             "history": [{"history_id": 4, "player_id": "20260009"}],
         }
-        manager.state_path.write_text(
-            json.dumps(old_state, ensure_ascii=False), encoding="utf-8"
-        )
+        self.write_state(old_state)
         manager.initialize_data()
         self.assertIsNone(manager.get_player("20260001"))
         self.assertEqual(manager.get_inventory("20260009"), {2: 0})
         self.assertEqual(
             manager.register_player("下一位", "test").player_id, "20260010"
         )
-        state = json.loads(manager.state_path.read_text(encoding="utf-8"))
+        state = self.read_state()
         self.assertEqual(state["weapons"], old_state["weapons"])
         self.assertEqual(state["history"], old_state["history"])
         self.assertEqual(state["next_history_id"], 5)

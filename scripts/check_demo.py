@@ -46,13 +46,8 @@ def report(success: bool, message: str) -> None:
 
 def main() -> int:
     with ThreadPoolExecutor(max_workers=len(DEMO_FILES)) as executor:
-        results = dict(
-            zip(
-                DEMO_FILES,
-                executor.map(file_issue, (ROOT / path for path in DEMO_FILES)),
-                strict=True,
-            )
-        )
+        issues = executor.map(file_issue, (ROOT / path for path in DEMO_FILES))
+        results = dict(zip(DEMO_FILES, issues, strict=True))
 
     for path, issue in results.items():
         report(issue is None, f"{issue} {path}" if issue else path)

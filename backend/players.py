@@ -6,17 +6,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi import Path as PathParam
 
+from . import schemas
 from .errors import MISSING_WEAPON, NOT_IMPLEMENTED, ApiError, weapon_not_found
-from .schemas import (
-    ErrorResponse,
-    HistoryData,
-    Inventory,
-    InventoryRequest,
-    LoginRequest,
-    PlayerCreateRequest,
-    PlayerData,
-    Success,
-)
+from .schemas import ErrorResponse, Success
 from .weapon_manager import PLAYER_ID_PATTERN, Player
 
 SESSION_COOKIE = "pubg_session"
@@ -68,8 +60,8 @@ KnownWeaponId = Annotated[int, Depends(known_weapon)]
 
 @router.post("/auth/login", responses=AUTH_ERRORS)
 def login(
-    request: Request, response: Response, body: LoginRequest
-) -> Success[PlayerData]:
+    request: Request, response: Response, body: schemas.LoginRequest
+) -> Success[schemas.PlayerData]:
     player = request.app.state.weapon_manager.authenticate_player(
         body.player_id, body.password
     )
@@ -83,12 +75,12 @@ def login(
     response.set_cookie(
         SESSION_COOKIE, session_id, path=API_PREFIX, httponly=True, samesite="strict"
     )
-    return Success(data=PlayerData.model_validate(player))
+    return Success(data=schemas.PlayerData.model_validate(player))
 
 
 @router.get("/auth/me", responses=AUTH_ERRORS)
-def get_current_player(player: CurrentPlayer) -> Success[PlayerData]:
-    return Success(data=PlayerData.model_validate(player))
+def get_current_player(player: CurrentPlayer) -> Success[schemas.PlayerData]:
+    return Success(data=schemas.PlayerData.model_validate(player))
 
 
 @router.post("/auth/logout")
@@ -106,23 +98,25 @@ def players() -> None:
 
 
 @router.post("/players", status_code=201, responses={409: {"model": ErrorResponse}})
-def create_player(request: Request, body: PlayerCreateRequest) -> Success[PlayerData]:
+def create_player(
+    request: Request, body: schemas.PlayerCreateRequest
+) -> Success[schemas.PlayerData]:
     try:
         player = request.app.state.weapon_manager.register_player(
             body.nickname, body.password
         )
     except OverflowError as error:
         raise ApiError(409, "PLAYER_ID_EXHAUSTED", str(error)) from error
-    return Success(data=PlayerData.model_validate(player))
+    return Success(data=schemas.PlayerData.model_validate(player))
 
 
 @router.get("/players/{player_id}", responses=OWNER_ERRORS)
-def get_player(player: OwnedPlayer) -> Success[PlayerData]:
-    return Success(data=PlayerData.model_validate(player))
+def get_player(player: OwnedPlayer) -> Success[schemas.PlayerData]:
+    return Success(data=schemas.PlayerData.model_validate(player))
 
 
 @router.get("/players/{player_id}/inventory", responses=OWNER_ERRORS)
-def get_inventory(player: OwnedPlayer) -> Success[Inventory]:
+def get_inventory(player: OwnedPlayer) -> Success[schemas.Inventory]:
     return Success(data=player.inventory)
 
 
@@ -131,8 +125,8 @@ def set_inventory(
     request: Request,
     player: OwnedPlayer,
     weapon_id: KnownWeaponId,
-    body: InventoryRequest,
-) -> Success[Inventory]:
+    body: schemas.InventoryRequest,
+) -> Success[schemas.Inventory]:
     manager = request.app.state.weapon_manager
     try:
         inventory = manager.set_inventory(player.player_id, weapon_id, body.ammo)
@@ -146,12 +140,16 @@ def set_inventory(
 @router.delete("/players/{player_id}/inventory/{weapon_id}", responses=OWNER_ERRORS)
 def remove_inventory(
     request: Request, player: OwnedPlayer, weapon_id: int
-) -> Success[Inventory]:
+) -> Success[schemas.Inventory]:
     manager = request.app.state.weapon_manager
     return Success(data=manager.remove_inventory(player.player_id, weapon_id))
 
 
 @router.get("/players/{player_id}/history", responses=OWNER_ERRORS)
-def get_history(request: Request, player: OwnedPlayer) -> Success[list[HistoryData]]:
+def get_history(
+    request: Request, player: OwnedPlayer
+) -> Success[list[schemas.HistoryData]]:
     records = request.app.state.weapon_manager.get_history(player.player_id)
-    return Success(data=[HistoryData.model_validate(record) for record in records])
+    return Success(
+        data=[schemas.HistoryData.model_validate(record) for record in records]
+    )
