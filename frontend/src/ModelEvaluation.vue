@@ -61,6 +61,7 @@ const percent = new Intl.NumberFormat('zh-CN', {
   <section class="panel" aria-labelledby="evaluation-heading">
     <div class="section-header">
       <div>
+        <p class="panel-tag" aria-hidden="true">Intel Report // 04</p>
         <h1 id="evaluation-heading" class="view-title" tabindex="-1">
           正式模型评估
         </h1>
@@ -154,18 +155,57 @@ table {
   font-variant-numeric: tabular-nums;
 }
 
+td {
+  font-family: var(--mono);
+  font-size: 0.84rem;
+}
+
+td code {
+  color: var(--ink-dim);
+}
+
 th .el-tag {
   margin-left: 6px;
 }
 
 a {
-  color: var(--accent);
+  color: var(--accent-hi);
   font-size: 0.9rem;
 }
 
+a:hover {
+  color: var(--accent);
+}
+
 .evaluation-figure {
+  position: relative;
   margin: 0;
   min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--edge);
+  background: var(--recess);
+}
+
+.evaluation-figure::before,
+.evaluation-figure::after {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: solid var(--accent);
+  content: '';
+  pointer-events: none;
+}
+
+.evaluation-figure::before {
+  top: -1px;
+  left: -1px;
+  border-width: 2px 0 0 2px;
+}
+
+.evaluation-figure::after {
+  right: -1px;
+  bottom: -1px;
+  border-width: 0 2px 2px 0;
 }
 
 .evaluation-figure img {
@@ -175,11 +215,12 @@ a {
   min-width: 560px;
   max-width: 850px;
   margin-inline: auto;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5);
 }
 
 figcaption {
-  margin-top: 8px;
+  margin-top: 12px;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
 }
 </style>

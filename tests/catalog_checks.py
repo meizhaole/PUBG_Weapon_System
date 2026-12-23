@@ -48,6 +48,21 @@ class CatalogChecks(unittest.TestCase):
     def read_state(self):
         return json.loads(self.state_path.read_text(encoding="utf-8"))
 
+    def test_course_modes_and_rates(self):
+        self.write_catalog(
+            [(3, "M16A4", 40, "{single, auto}"), (6, "98K", 79, "{single}")]
+        )
+        with closing(Workbook()) as book:
+            book.active.append(("Number", "Name", "FireRate"))
+            book.active.append((3, "M16A4", 800))
+            book.active.append((6, "Other", 100))
+            book.save(self.catalog_path.with_name("Arms_v1.xlsx"))
+        manager = self.start_manager()
+        self.assertEqual(
+            [(w.firing_mode, w.fire_rate) for w in manager.list_weapons()],
+            [("{single, auto}", 800), ("{single}", None)],
+        )
+
     def test_crud_restores_changes_and_returns_snapshots(self):
         manager = self.start_manager()
         self.assertEqual(

@@ -72,9 +72,10 @@ export interface Weapon {
   damage: number | null;
   category: string | null;
   fire_rate: number | null;
+  firing_mode: string | null;
 }
 
-export type WeaponPatch = Partial<Omit<Weapon, 'weapon_id'>>;
+export type WeaponPatch = Partial<Omit<Weapon, 'weapon_id' | 'firing_mode'>>;
 
 export type WeaponCreate = Pick<Weapon, 'weapon_id' | 'weapon_name'> &
   WeaponPatch;

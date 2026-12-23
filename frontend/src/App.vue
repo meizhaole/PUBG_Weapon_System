@@ -6,9 +6,11 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { api, ApiError } from './api';
 import stockedPlayerAvatar from './assets/avatars/demo-20260001.webp';
 import emptyPlayerAvatar from './assets/avatars/demo-20260002.webp';
+import brandLogo from './assets/scenes/brand-mark-wide.webp';
 import AudioWorkspace from './AudioWorkspace.vue';
 import HistoryPanel from './HistoryPanel.vue';
 import ModelEvaluation from './ModelEvaluation.vue';
+import NailongPet from './NailongPet.vue';
 import PlayerAccess from './PlayerAccess.vue';
 import PlayerInventory from './PlayerInventory.vue';
 import PredictionSummary from './PredictionSummary.vue';
@@ -241,11 +243,22 @@ onUnmounted(() => window.removeEventListener('hashchange', handleHashChange));
 </script>
 
 <template>
+  <div class="scene" :class="{ 'scene-auth': !player }" aria-hidden="true">
+    <div class="scene-photo"></div>
+    <div class="scene-tint"></div>
+    <div class="scene-grid"></div>
+    <div class="scene-scan"></div>
+    <div class="scene-vignette"></div>
+  </div>
+
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="#overview">
-        <span class="brand-mark" aria-hidden="true"></span>
-        <span><strong>PUBG</strong><small>武器信息系统</small></span>
+        <img class="brand-logo" :src="brandLogo" alt="PUBG" />
+        <span class="brand-text">
+          <strong>武器信息系统</strong>
+          <small>Weapon Intel Sys</small>
+        </span>
       </a>
       <nav v-if="player" class="section-nav" aria-label="工作区导航">
         <a
@@ -284,26 +297,48 @@ onUnmounted(() => window.removeEventListener('hashchange', handleHashChange));
 
   <main v-if="!player" class="workspace access-workspace">
     <header id="overview" class="masthead">
+      <span class="hero-outline" aria-hidden="true">Gunfire</span>
       <div class="hero-copy">
-        <h1>枪声<span>音频识别</span></h1>
-        <p>登录后可识别游戏枪声、管理个人库存和查看识别历史。</p>
+        <img class="hero-logo" :src="brandLogo" alt="PUBG: Battlegrounds" />
+        <p class="kicker">Tactical Audio Intel // Erangel</p>
+        <h1>枪声<span>识别</span></h1>
+        <span class="hero-sub">Gunfire Intelligence</span>
+        <p>
+          上传 MP3
+          枪声录音，由正式部署的识别模型判定武器型号，联动课程武器目录与个人库存，全程保留识别历史。
+        </p>
+        <ul class="hero-stats" aria-label="系统参数">
+          <li><strong>20 MiB</strong><span>单文件上限 · MP3</span></li>
+          <li><strong>10/36</strong><span>维音频特征集合</span></li>
+          <li><strong>4</strong><span>组模型实验评估</span></li>
+        </ul>
       </div>
     </header>
-    <PlayerAccess
-      :notice="playerNotice"
-      :restoring="restoringSession"
-      @login="setPlayer"
-    />
+    <div class="access-panel-wrap">
+      <PlayerAccess
+        :notice="playerNotice"
+        :restoring="restoringSession"
+        @login="setPlayer"
+      />
+    </div>
+    <footer class="ticker" aria-hidden="true">
+      <span>Erangel Tactical Network</span>
+      <span>Signal Acquired</span>
+      <span>Weapon Intel Sys V2.0</span>
+    </footer>
   </main>
 
   <main v-else class="workspace">
     <div v-show="activeView === 'audio'" id="audio" class="workspace-view">
       <header id="overview" class="masthead workspace-banner">
         <div class="hero-copy">
-          <h1 id="workspace-heading" tabindex="-1">
-            枪声<span>音频识别</span>
-          </h1>
+          <p class="kicker">Acoustic Analysis // 01</p>
+          <h1 id="workspace-heading" tabindex="-1">枪声<span>识别</span>台</h1>
+          <span class="hero-sub">Live Fire Analysis</span>
           <p>上传 MP3，识别游戏武器并查看波形、频谱和音频特征。</p>
+        </div>
+        <div class="eq" aria-hidden="true">
+          <i v-for="bar in 14" :key="bar" :style="{ '--bar': bar }"></i>
         </div>
       </header>
 
@@ -317,6 +352,7 @@ onUnmounted(() => window.removeEventListener('hashchange', handleHashChange));
           <section class="panel mock-panel" aria-labelledby="mock-heading">
             <div class="section-header">
               <div>
+                <p class="panel-tag" aria-hidden="true">Sandbox // Dry Run</p>
                 <h2 id="mock-heading">模拟识别</h2>
                 <p>使用固定标签 <code>m4</code> 验证目录匹配。</p>
               </div>
@@ -340,6 +376,7 @@ onUnmounted(() => window.removeEventListener('hashchange', handleHashChange));
           >
             <div class="section-header">
               <div>
+                <p class="panel-tag" aria-hidden="true">Uplink // Status</p>
                 <h2 id="status-heading" tabindex="-1">系统状态</h2>
                 <p v-if="system.data" class="api-version">
                   API V{{ system.data.api_version }}
@@ -394,6 +431,7 @@ onUnmounted(() => window.removeEventListener('hashchange', handleHashChange));
               <span v-else>{{ playerInitial }}</span>
             </span>
             <div>
+              <p class="panel-tag" aria-hidden="true">Operative // Profile</p>
               <h1 id="player-heading" class="view-title" tabindex="-1">
                 玩家档案
               </h1>
@@ -440,4 +478,6 @@ onUnmounted(() => window.removeEventListener('hashchange', handleHashChange));
     </div>
     <ModelEvaluation v-show="activeView === 'evaluation'" id="evaluation" />
   </main>
+
+  <NailongPet />
 </template>

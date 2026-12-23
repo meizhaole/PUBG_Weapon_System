@@ -8,6 +8,10 @@ import { api, ApiError } from './api';
 import StatusAlert from './StatusAlert.vue';
 import type { Player, Weapon, WeaponPatch, WeaponSortField } from './types';
 import { useRequestState } from './useRequestState';
+import WeaponPhoto from './WeaponPhoto.vue';
+import { weaponPhotos } from './weaponPhotos';
+
+const hasPhoto = (name: string) => weaponPhotos.has(name.trim().toUpperCase());
 
 const props = defineProps<{
   active: boolean;
@@ -22,6 +26,15 @@ const emit = defineEmits<{
 const sortBy = ref<WeaponSortField>('weapon_id');
 const descending = ref(false);
 const catalog = useRequestState<Weapon[]>({ preserveData: true });
+const query = ref('');
+const categoryFilter = ref('');
+const visibleWeapons = computed(() =>
+  catalog.data?.filter(
+    (w) =>
+      (!categoryFilter.value || w.category === categoryFilter.value) &&
+      w.weapon_name.toLowerCase().includes(query.value.trim().toLowerCase()),
+  ),
+);
 const hasFireRate = computed(() =>
   catalog.data?.some((weapon) => typeof weapon.fire_rate === 'number'),
 );
@@ -249,9 +262,10 @@ function deleteWeapon() {
 <template>
   <section class="panel" aria-labelledby="catalog-heading">
     <div class="section-header">
-      <h1 id="catalog-heading" class="view-title" tabindex="-1">
-        课程武器目录
-      </h1>
+      <div>
+        <p class="panel-tag" aria-hidden="true">Arsenal Manifest // 02</p>
+        <h1 id="catalog-heading" class="view-title" tabindex="-1">武器目录</h1>
+      </div>
       <div class="actions">
         <ElButton size="small" :loading="catalog.loading" @click="loadCatalog">
           刷新目录
@@ -268,7 +282,22 @@ function deleteWeapon() {
       </div>
     </div>
 
+    <p class="inventory-empty">
+      发射模式按原表展示。默认射速参考
+      <a href="https://pubg.com/en/news/4555" target="_blank" rel="noopener"
+        >PUBG 22.2</a
+      >（M16A4 单发/点射、AUG），其余未核实。
+    </p>
     <div class="player-form">
+      <label
+        >名称<input v-model="query" type="search" class="player-field"
+      /></label>
+      <label
+        >类别<select v-model="categoryFilter" class="player-field">
+          <option value="">全部</option>
+          <option v-for="c in categoryOptions" :key="c">{{ c }}</option>
+        </select></label
+      >
       <label>
         排序字段
         <select v-model="sortBy" class="player-field" @change="loadCatalog">
@@ -307,32 +336,45 @@ function deleteWeapon() {
     <p v-if="catalog.loading" class="inventory-empty" role="status">
       正在读取武器目录…
     </p>
-    <p v-else-if="catalog.data?.length === 0" class="inventory-empty">
-      武器库暂无资料。
+    <p v-else-if="visibleWeapons?.length === 0" class="inventory-empty">
+      没有符合条件的目录条目。
     </p>
     <div
-      v-if="catalog.data?.length"
+      v-if="visibleWeapons?.length"
       class="table-scroll"
       :aria-busy="catalog.loading"
     >
       <table aria-labelledby="catalog-heading">
         <thead>
           <tr>
-            <th scope="col">武器 ID</th>
+            <th scope="col">图鉴</th>
+            <th scope="col">编号</th>
             <th scope="col">名称</th>
             <th scope="col">伤害</th>
             <th scope="col">类别</th>
-            <th v-if="hasFireRate" scope="col">射速</th>
+            <th scope="col">发射模式</th>
+            <th v-if="hasFireRate" scope="col">射速 (RPM)</th>
             <th v-if="managing" scope="col">操作</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="weapon in catalog.data" :key="weapon.weapon_id">
-            <td>{{ weapon.weapon_id }}</td>
+          <tr v-for="weapon in visibleWeapons" :key="weapon.weapon_id">
+            <td class="catalog-thumb">
+              <WeaponPhoto
+                v-if="hasPhoto(weapon.weapon_name)"
+                :name="weapon.weapon_name"
+                bare
+              />
+              <span v-else class="catalog-no-photo" aria-hidden="true">—</span>
+            </td>
+            <td class="catalog-id">{{ weapon.weapon_id }}</td>
             <th scope="row">{{ weapon.weapon_name }}</th>
-            <td>{{ weapon.damage ?? '未录入' }}</td>
+            <td class="catalog-num">{{ weapon.damage ?? '未录入' }}</td>
             <td>{{ weapon.category ?? '未录入' }}</td>
-            <td v-if="hasFireRate">{{ weapon.fire_rate ?? '未录入' }}</td>
+            <td>{{ weapon.firing_mode ?? '未录入' }}</td>
+            <td v-if="hasFireRate" class="catalog-num">
+              {{ weapon.fire_rate ?? '未录入' }}
+            </td>
             <td v-if="managing" class="catalog-actions">
               <template v-if="Number.isSafeInteger(weapon.weapon_id)">
                 <ElButton
@@ -502,6 +544,30 @@ function deleteWeapon() {
 </template>
 
 <style scoped>
+.catalog-thumb {
+  width: 118px;
+}
+
+.catalog-thumb :deep(.photo-plate) {
+  display: block;
+  width: 108px;
+}
+
+.catalog-no-photo {
+  color: var(--faint);
+  font-family: var(--mono);
+}
+
+.catalog-id,
+.catalog-num {
+  font-family: var(--mono);
+  font-size: 0.82rem;
+}
+
+.catalog-id {
+  color: var(--muted);
+}
+
 .catalog-actions {
   white-space: nowrap;
 }
@@ -530,7 +596,11 @@ function deleteWeapon() {
   padding: 12px 14px;
   border: 1px solid var(--edge);
   border-left: 2px solid var(--accent);
-  background: linear-gradient(105deg, #2b271d, var(--recess));
+  background: linear-gradient(
+    105deg,
+    rgba(242, 169, 0, 0.1),
+    var(--recess) 60%
+  );
 }
 
 .catalog-template label {
@@ -543,7 +613,7 @@ function deleteWeapon() {
 }
 
 .catalog-select :deep(.el-select__wrapper) {
-  min-height: 38px;
+  min-height: 40px;
 }
 
 .catalog-dialog-actions {

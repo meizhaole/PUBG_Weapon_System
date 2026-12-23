@@ -32,6 +32,15 @@ const rows = computed(() =>
     return { id, amount, weapon, name };
   }),
 );
+const query = ref('');
+const stocked = ref(false);
+const visibleRows = computed(() =>
+  rows.value.filter(
+    (row) =>
+      row.name.toLowerCase().includes(query.value.trim().toLowerCase()) &&
+      (!stocked.value || row.amount > 0),
+  ),
+);
 const totalAmmo = computed(() =>
   rows.value.reduce((total, row) => total + BigInt(row.amount), 0n).toString(),
 );
@@ -102,7 +111,10 @@ function editAmmo(weaponId: number) {
 <template>
   <section class="panel inventory" aria-labelledby="inventory-heading">
     <header class="inventory-header">
-      <h2 id="inventory-heading">我的库存</h2>
+      <div>
+        <p class="panel-tag" aria-hidden="true">Loadout // Inventory</p>
+        <h2 id="inventory-heading">我的库存</h2>
+      </div>
       <dl class="inventory-totals">
         <div>
           <dt>持有武器</dt>
@@ -167,10 +179,17 @@ function editAmmo(weaponId: number) {
     <p v-if="feedback" class="inventory-feedback" role="status">
       {{ feedback }}
     </p>
-    <p v-if="!rows.length" class="inventory-empty">当前玩家库存为空。</p>
+    <div v-if="rows.length" class="player-form">
+      <label
+        >库存名称<input v-model="query" type="search" class="player-field"
+      /></label>
+      <label><input v-model="stocked" type="checkbox" /> 仅看有余弹</label>
+    </div>
+    <p v-if="rows.length && !visibleRows.length">无符合条件的库存。</p>
+    <p v-else-if="!rows.length" class="inventory-empty">当前玩家库存为空。</p>
     <ul v-else class="inventory-grid" aria-label="当前玩家持有的武器">
       <li
-        v-for="row in rows"
+        v-for="row in visibleRows"
         :key="row.id"
         class="inventory-card"
         :class="{ 'is-selected': selectedWeaponId === row.id }"
@@ -197,6 +216,17 @@ function editAmmo(weaponId: number) {
             <div>
               <dt>伤害</dt>
               <dd>{{ row.weapon?.damage ?? '未录入' }}</dd>
+              <span
+                v-if="typeof row.weapon?.damage === 'number'"
+                class="stat-bar"
+                aria-hidden="true"
+              >
+                <i
+                  :style="{
+                    width: `${Math.min(100, Math.max(0, row.weapon.damage))}%`,
+                  }"
+                ></i>
+              </span>
             </div>
             <div v-if="typeof row.weapon?.fire_rate === 'number'">
               <dt>射速</dt>
@@ -232,9 +262,13 @@ function editAmmo(weaponId: number) {
 
 <style scoped>
 .inventory {
-  border-top-color: #9d7637;
+  border-top: 1px solid var(--accent-lo);
   background:
-    radial-gradient(ellipse at 90% 0, #8e713c20, transparent 32rem),
+    radial-gradient(
+      ellipse at 88% 0,
+      rgba(242, 169, 0, 0.07),
+      transparent 30rem
+    ),
     var(--panel);
 }
 
@@ -258,8 +292,9 @@ function editAmmo(weaponId: number) {
 }
 
 .inventory-totals > div {
-  padding-left: 12px;
-  border-left: 1px solid #76633d;
+  padding: 4px 8px 4px 14px;
+  border-left: 2px solid var(--accent-lo);
+  background: linear-gradient(90deg, rgba(242, 169, 0, 0.06), transparent);
 }
 
 .inventory-totals dt,
@@ -271,24 +306,34 @@ function editAmmo(weaponId: number) {
   line-height: 1.5;
 }
 
+.inventory-totals dt {
+  font: 0.62rem var(--mono);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
 .inventory-totals dd,
 .inventory-ammo dd {
-  color: var(--accent-hover);
+  color: var(--accent-hi);
   font-family: var(--mono);
   font-size: 0.8rem;
   overflow-wrap: anywhere;
 }
 
-.inventory-totals strong,
+.inventory-totals strong {
+  font: 600 1.7rem/1.1 var(--display);
+  letter-spacing: 0.05em;
+}
+
 .inventory-ammo strong {
-  font-size: 1.35rem;
+  font: 600 1.5rem/1 var(--display);
+  letter-spacing: 0.05em;
 }
 
 .inventory-form {
-  padding: 12px 16px;
+  padding: 14px 16px;
   border: 1px solid var(--edge);
   border-left: 2px solid var(--accent);
-  border-radius: 3px;
   background: var(--recess);
 }
 
@@ -302,32 +347,61 @@ function editAmmo(weaponId: number) {
 
 .inventory-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .inventory-card {
+  position: relative;
   display: flex;
   min-width: 0;
   flex-direction: column;
-  border: 1px solid #4c4b3c;
-  border-radius: 3px;
+  border: 1px solid var(--edge-hi);
   background: var(--recess);
-  transition: border-color 160ms ease;
+  transition:
+    border-color 160ms ease,
+    transform 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.inventory-card::before {
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  border: solid var(--accent);
+  border-width: 2px 0 0 2px;
+  content: '';
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.inventory-card:hover {
+  border-color: #575c48;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45);
+  transform: translateY(-2px);
 }
 
 .inventory-card:is(.is-selected, :focus-within) {
   border-color: var(--accent);
+  box-shadow: 0 0 22px rgba(242, 169, 0, 0.14);
+}
+
+.inventory-card:is(.is-selected, :focus-within)::before,
+.inventory-card:hover::before {
+  opacity: 1;
 }
 
 .inventory-card-body {
   display: grid;
   flex: 1;
   gap: 12px;
-  padding: 14px;
+  padding: 14px 16px;
 }
 
 .inventory-card-heading {
@@ -337,22 +411,52 @@ function editAmmo(weaponId: number) {
   gap: 10px;
 }
 
+.inventory-category {
+  font: 0.62rem var(--mono);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
 .inventory-card-heading h3 {
-  margin: 2px 0 0;
-  font-size: 1.25rem;
+  margin: 3px 0 0;
+  font: 600 1.55rem/1 var(--display);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
   overflow-wrap: anywhere;
 }
 
 .inventory-ammo {
-  padding: 5px 8px;
-  border-left: 2px solid #9d7637;
-  background: #f0b95110;
+  padding: 6px 10px;
+  border-left: 2px solid var(--accent-lo);
+  background: rgba(242, 169, 0, 0.07);
+}
+
+.inventory-attributes > div {
+  min-width: 90px;
 }
 
 .inventory-attributes dd {
   margin-top: 2px;
   font-family: var(--mono);
   font-size: 0.875rem;
+  color: var(--ink);
+}
+
+.stat-bar {
+  display: block;
+  width: 100%;
+  max-width: 130px;
+  height: 4px;
+  margin-top: 6px;
+  background: #232620;
+  overflow: hidden;
+}
+
+.stat-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-lo), var(--accent));
+  box-shadow: 0 0 8px rgba(242, 169, 0, 0.5);
 }
 
 .inventory-card-actions {
@@ -361,7 +465,7 @@ function editAmmo(weaponId: number) {
   align-self: end;
   justify-content: space-between;
   gap: 4px 8px;
-  padding-top: 10px;
+  padding-top: 12px;
   border-top: 1px solid var(--edge);
 }
 
@@ -371,8 +475,13 @@ function editAmmo(weaponId: number) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .inventory-card {
+  .inventory-card,
+  .inventory-card::before {
     transition: none;
+  }
+
+  .inventory-card:hover {
+    transform: none;
   }
 }
 </style>

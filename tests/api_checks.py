@@ -459,7 +459,15 @@ class ApiTests(unittest.TestCase):
         body = {"weapon_id": 7, "weapon_name": "测试目录项", "damage": 21}
         created = self.assert_status(client.post("weapons", json=body), 201)
         self.assertEqual(
-            created.json(), {"data": {**body, "category": None, "fire_rate": None}}
+            created.json(),
+            {
+                "data": {
+                    **body,
+                    "category": None,
+                    "fire_rate": None,
+                    "firing_mode": None,
+                }
+            },
         )
         self.assertEqual(client.get("weapons/7").json(), created.json())
         for weapon_id in (2, 7):

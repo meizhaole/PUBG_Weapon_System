@@ -54,13 +54,16 @@ async function submit() {
 
 <template>
   <section class="panel access-panel" aria-labelledby="access-heading">
+    <p class="panel-tag" aria-hidden="true">Access Terminal // Auth</p>
     <h2 id="access-heading" tabindex="-1">
       {{ mode === 'login' ? '玩家登录' : '创建玩家' }}
     </h2>
 
     <StatusAlert :title="error || notice" :type="error ? 'error' : 'warning'" />
 
-    <p v-if="restoring" role="status">正在检查登录状态…</p>
+    <p v-if="restoring" class="access-restoring" role="status">
+      正在检查登录状态…
+    </p>
     <template v-else>
       <StatusAlert
         v-if="createdPlayerId"
@@ -125,7 +128,7 @@ async function submit() {
 
       <div v-if="mode === 'login'" class="demo-accounts">
         <p>
-          课堂演示密码 <code>{{ demoPassword }}</code>
+          课堂演示密码 <code>{{ demoPassword }}</code> · 一键填入演示账号
         </p>
         <div class="actions">
           <ElButton
@@ -142,3 +145,20 @@ async function submit() {
     </template>
   </section>
 </template>
+
+<style scoped>
+.access-panel {
+  padding: clamp(20px, 2.6vw, 32px);
+  border-top: 2px solid var(--accent);
+}
+
+.access-panel h2 {
+  font-size: 1.35rem;
+}
+
+.access-restoring {
+  color: var(--muted);
+  font: 0.8rem var(--mono);
+  letter-spacing: 0.1em;
+}
+</style>

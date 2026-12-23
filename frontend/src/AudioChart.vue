@@ -1,13 +1,23 @@
 <script setup lang="ts">
 import { LineChart } from 'echarts/charts';
-import { GridComponent, TooltipComponent } from 'echarts/components';
+import {
+  DataZoomComponent,
+  GridComponent,
+  TooltipComponent,
+} from 'echarts/components';
 import { init, use } from 'echarts/core';
 import type { EChartsType } from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { AudioPoint } from './types';
 
-use([LineChart, GridComponent, TooltipComponent, CanvasRenderer]);
+use([
+  DataZoomComponent,
+  LineChart,
+  GridComponent,
+  TooltipComponent,
+  CanvasRenderer,
+]);
 
 const props = defineProps<{
   title: string;
@@ -35,7 +45,11 @@ function render() {
   chart.setOption({
     animation: false,
     color: [accent],
-    grid: { left: 56, top: 24, right: 16, bottom: 48 },
+    grid: { left: 56, top: 24, right: 16, bottom: 80 },
+    dataZoom: [
+      { type: 'inside' },
+      { type: 'slider', bottom: 6, height: 20, textStyle: { color: muted } },
+    ],
     tooltip: {
       trigger: 'axis',
       backgroundColor: theme.getPropertyValue('--panel').trim(),

@@ -33,6 +33,12 @@ const prediction = useRequestState<PredictionResponse>();
 const features = useRequestState<AudioFeatures>();
 const charts = useRequestState<AudioCharts>();
 const file = shallowRef<File>();
+const preview = ref('');
+watch(file, (selected, _, cleanup) => {
+  preview.value = selected ? URL.createObjectURL(selected) : '';
+  const url = preview.value;
+  if (url) cleanup(() => URL.revokeObjectURL(url));
+});
 const featureSet = ref<FeatureSet>('basic');
 const resultViews = {
   prediction: {
@@ -142,12 +148,21 @@ function predictAudio() {
     <section class="panel audio-panel" aria-labelledby="audio-heading">
       <div class="section-header">
         <div>
+          <p class="panel-tag" aria-hidden="true">Audio Intake // Sample</p>
           <h2 id="audio-heading">音频样本</h2>
           <p id="audio-limit">支持 MP3，单个文件最多 20 MiB。</p>
         </div>
       </div>
       <div class="upload-controls">
-        <label for="audio-file" class="control-label">选择 MP3 文件</label>
+        <label for="audio-file" class="control-label">▸ 选择 MP3 文件</label>
+        <audio
+          v-if="preview"
+          :src="preview"
+          controls
+          preload="metadata"
+          style="width: 100%"
+          aria-label="试听样本"
+        />
         <div class="upload-actions">
           <input
             id="audio-file"
@@ -176,7 +191,10 @@ function predictAudio() {
 
     <section class="panel" aria-labelledby="analysis-heading">
       <div class="section-header">
-        <h2 id="analysis-heading">分析结果</h2>
+        <div>
+          <p class="panel-tag" aria-hidden="true">Fire Control // Output</p>
+          <h2 id="analysis-heading">分析结果</h2>
+        </div>
       </div>
       <div class="view-switcher" role="group" aria-label="分析结果视图">
         <button
@@ -280,12 +298,20 @@ function predictAudio() {
 
 .result-placeholder {
   display: grid;
-  min-height: 72px;
+  min-height: 84px;
   place-items: center start;
-  padding: 14px;
-  border: 1px dashed var(--edge);
-  background: var(--recess);
+  padding: 16px 18px;
+  border: 1px dashed #4a5040;
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(242, 169, 0, 0.02) 0 10px,
+      transparent 10px 20px
+    ),
+    var(--recess);
   color: var(--muted);
-  font-size: 0.875rem;
+  font-family: var(--mono);
+  font-size: 0.84rem;
+  letter-spacing: 0.04em;
 }
 </style>

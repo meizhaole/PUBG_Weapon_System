@@ -40,6 +40,7 @@ class Weapon:
     damage: int | None
     category: str | None = None
     fire_rate: float | None = None
+    firing_mode: str | None = None
 
 
 class _WeaponChanges(TypedDict, total=False):
@@ -147,11 +148,25 @@ class WeaponManager:
         weapons: dict[int, Weapon] = {}
         if not self._catalog_path.is_file():
             return weapons
+        rates = {}
+        supplement = self._catalog_path.with_name("Arms_v1.xlsx")
+        if supplement.is_file():
+            with closing(
+                load_workbook(supplement, read_only=True, data_only=True)
+            ) as book:
+                rows = book.active.iter_rows(values_only=True)
+                header = next(rows, ())
+                if "FireRate" in header:
+                    index = header.index("FireRate")
+                    for row in rows:
+                        rate = row[index]
+                        if type(rate) in (int, float) and isfinite(rate) and rate >= 0:
+                            rates[(row[0], row[1])] = rate
         with closing(
             load_workbook(self._catalog_path, read_only=True, data_only=True)
         ) as workbook:
-            for weapon_id, name, damage in workbook.active.iter_rows(
-                min_row=2, max_col=3, values_only=True
+            for weapon_id, name, damage, mode in workbook.active.iter_rows(
+                min_row=2, max_col=4, values_only=True
             ):
                 if (
                     type(weapon_id) is int
@@ -161,7 +176,15 @@ class WeaponManager:
                 ):
                     category = COURSE_CATEGORIES.get((weapon_id, name))
                     damage = damage if type(damage) is int and damage >= 0 else None
-                    weapons[weapon_id] = Weapon(weapon_id, name, damage, category)
+                    firing_mode = mode.strip() if isinstance(mode, str) else None
+                    weapons[weapon_id] = Weapon(
+                        weapon_id,
+                        name,
+                        damage,
+                        category,
+                        rates.get((weapon_id, name)),
+                        firing_mode or None,
+                    )
         return weapons
 
     def list_weapons(
@@ -266,6 +289,7 @@ class WeaponManager:
                     record.get("damage"),
                     record.get("category"),
                     record.get("fire_rate"),
+                    record.get("firing_mode"),
                 )
                 if str(weapon_id) != key or weapon.weapon_id != weapon_id:
                     return None
@@ -282,7 +306,29 @@ class WeaponManager:
             state = json.loads(self.state_path.read_text(encoding="utf-8"))
             roster = _PlayerState.restore(state)
             weapons = self._restore_weapons(state)
-            self._weapons = self._load_catalog() if weapons is None else weapons
+            if weapons is None:
+                weapons = self._load_catalog()
+            elif any(
+                (key, item.weapon_name) in COURSE_CATEGORIES
+                and "firing_mode" not in state["weapons"][str(key)]
+                for key, item in weapons.items()
+            ):
+                # 旧存档只补同编号、同名的课程条目，保留玩家维护的数据。
+                for key, original in self._load_catalog().items():
+                    current = weapons.get(key)
+                    if (
+                        current
+                        and current.weapon_name == original.weapon_name
+                        and "firing_mode" not in state["weapons"][str(key)]
+                    ):
+                        weapons[key] = replace(
+                            current,
+                            firing_mode=original.firing_mode,
+                            fire_rate=original.fire_rate
+                            if current.fire_rate is None
+                            else current.fire_rate,
+                        )
+            self._weapons = weapons
             self._state = state
             self._roster = roster
 

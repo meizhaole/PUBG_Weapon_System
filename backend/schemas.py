@@ -64,6 +64,7 @@ class WeaponData(BaseModel):
     damage: int | None
     category: str | None
     fire_rate: float | None
+    firing_mode: str | None = None
 
 
 WeaponName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]

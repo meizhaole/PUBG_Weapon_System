@@ -6,6 +6,7 @@ __pycache__/
 *.py[cod]
 /data/*.xlsx
 !/data/Arms.xlsx
+!/data/Arms_v1.xlsx
 /data/*.csv
 !/data/train_selected_features.csv
 !/data/test_selected_features.csv
