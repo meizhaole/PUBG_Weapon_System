@@ -11,6 +11,8 @@ const props = defineProps<{
 const names: Record<string, string> = {
   ak: 'AKM',
   m4: 'M416',
+  mk: 'Mk14',
+  verl: 'Beryl M762',
   m16: 'M16A4',
   kar: '98K',
   dp: 'DP-28',
