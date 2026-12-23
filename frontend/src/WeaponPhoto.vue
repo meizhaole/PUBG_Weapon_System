@@ -51,6 +51,7 @@ figure {
 .photo-plate {
   position: relative;
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   overflow: hidden;
   place-items: center;
   border: 1px solid #3a4033;
