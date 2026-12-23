@@ -87,17 +87,21 @@ npm.cmd --prefix frontend ci
 
 ## 部署正式模型
 
-安装环境后，在项目根目录将交付的模型和元数据成对复制到 `models/`。
+安装环境后，在项目根目录将武器识别模型复制到 `models/`，将距离分类模型独立复制到 `models/distance/`，防止互相覆盖。
 
 ```powershell
 Copy-Item -LiteralPath 'outputs/formal/models/best_model.joblib', 'outputs/formal/models/feature_columns.json' -Destination 'models/'
+New-Item -ItemType Directory -Path 'models/distance' -Force | Out-Null
+Copy-Item -LiteralPath 'outputs/distance/models/best_model.joblib', 'outputs/distance/models/feature_columns.json' -Destination 'models/distance/'
 ```
 
-启动服务后，`GET /api/v2/status` 中的 `capabilities.prediction` 应为 `available`。在 Vue 上传有效 MP3 并运行正式预测，成功时接口返回 `200`。缺少任一模型文件时返回 `501`。[模型交接与核验](doc/C_HANDOFF.md)
+启动服务后，`GET /api/v2/status` 中的 `capabilities.prediction` 与 `capabilities.distance_prediction` 应为 `available`。正式预测会返回武器和档位距离；例如显示「50m 左右」。缺少距离模型时武器识别仍可用。[距离模型指标、混淆矩阵和适用限制](outputs/distance/交接结果.md)
+
+在正式音频特征表已准备好时，使用 `python -m algorithms.train --target distance_label` 重新训练六档距离分类器，模型与测试结果写入独立的 `outputs/distance/`。
 
 ### 页面查看正式评估
 
-“正式模型评估”展示四组 KNN、随机森林与两种特征组合的正式测试集指标。切换实验可查看对应的混淆矩阵，颜色按每种真实类别归一化。Vite 直接读取交付的 [metrics.csv](outputs/formal/metrics.csv) 和 [混淆矩阵](outputs/formal/figures/)，构建后随页面发布。演示模型由训练集交叉验证的 Macro F1 选定，页面表格展示测试集指标。
+「模型评估」分别展示武器与距离分类的独立测试集指标和混淆矩阵。距离评估为六个课程标注档，详见[模型报告](outputs/distance/交接结果.md)。
 
 ## 对接文档与阅读顺序
 

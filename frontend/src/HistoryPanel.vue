@@ -83,6 +83,7 @@ function weaponSummary({
             <th scope="col">音频原始文件名</th>
             <th scope="col">预测标签</th>
             <th scope="col">武器信息</th>
+            <th scope="col">距离档位</th>
             <th scope="col">识别时间</th>
           </tr>
         </thead>
@@ -98,6 +99,7 @@ function weaponSummary({
               }}</code><span v-else>未记录</span>
             </td>
             <td>{{ weaponSummary(record) }}</td>
+            <td>{{ record.distance_label ?? '—' }}</td>
             <td>
               <time
                 v-if="record.recognized_at"
@@ -121,7 +123,7 @@ function weaponSummary({
 }
 
 table {
-  min-width: 580px;
+  min-width: 680px;
 }
 
 tbody th[scope='row'] {

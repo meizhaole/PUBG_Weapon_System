@@ -52,11 +52,11 @@ B 提取特征、C 训练与预测时保留全 38 类，包括 `nogun`。C 通�
 | --- | --- | --- | --- | --- |
 | `ok` | `bool` | 布尔 | `true` | `false` |
 | `label` | `str \| None` | 字符串或 `null` | 非空原始标签，例如 `m4` 或 `nogun` | `null` |
-| `confidence` | `float \| None` | 数字或 `null` | 模型明确提供概率时，取预测类别对应的值，范围 [0, 1]；其余为空 | `null` |
+| `confidence` | `float \| None` | 数字或 `null` | 武器分类模型的预测类别概率，范围 [0, 1]；不是距离置信度。 | `null` |
 | `model_name` | `str \| None` | 字符串或 `null` | 已选模型名，模拟为 `mock` | `null` |
 | `error` | `str \| None` | 字符串或 `null` | `null` | 简短可读的失败信息 |
 
-模拟结果固定为 `m4`、模型名 `mock` 和空置信度。HTTP 预测成功时在 `data.prediction` 嵌入这一结构，并在 `data.weapon` 返回可选的武器详情。
+正式分类结果在距离模型可用且武器不为 `nogun` 时另含 `distance_label` 与 `distance_text`。类别是 `0m`、`50m`、`100m`、`200m`、`400m` 或 `600m`；`0m` 表示课程近距离档，非精确零米，`50m` 展示为“50m 左右”。无距离模型时武器识别仍可用。模拟结果固定为 `m4`、模型名 `mock` 和空置信度，不输出距离。HTTP 预测在 `data.prediction` 返回结果，并在 `data.weapon` 返回可选的武器详情。
 
 ## 2. 玩家与库存
 
@@ -90,6 +90,7 @@ B 提取特征、C 训练与预测时保留全 38 类，包括 `nogun`。C 通�
 | `dataset_label` | `str` | 字符串 | C 返回的原始预测标签。 |
 | `weapon_id` | `int \| None` | 整数或 `null` | 识别时查到的武器编号。库外、`nogun` 或对应目录项已删除时为空。已有记录保留原编号。 |
 | `recognized_at` | `str` | 字符串 | 服务端本地时间，格式 `YYYY-MM-DD HH:MM:SS`。 |
+| `distance_label` | `str \| None` | 字符串或缺失 | 正式预测成功且距离模型可用时写入的预测档位，例如 `50m`。 |
 
 正式预测开始时绑定当前会话的玩家身份，成功后为该玩家保存原始标签。重复识别同一个 MP3，每次成功各分配一个 `history_id`。访客、模拟、文件读取失败和预测失败均无个人历史写入。本人历史由新到旧按编号返回。旧记录缺失的 `audio_file`、`dataset_label`、`recognized_at` 用空字符串补齐，缺失的 `weapon_id` 用 `null` 补齐。填充值只用于 HTTP 响应。
 

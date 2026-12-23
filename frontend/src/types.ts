@@ -20,6 +20,7 @@ export type Capability =
   | 'upload'
   | 'mock_prediction'
   | 'prediction'
+  | 'distance_prediction'
   | 'audio_features'
   | 'audio_charts'
   | 'weapon_catalog'
@@ -45,6 +46,8 @@ export interface PredictionResult {
   confidence: number | null;
   model_name: string | null;
   error: string | null;
+  distance_label?: string;
+  distance_text?: string;
 }
 
 export interface PredictionResponse {
@@ -101,6 +104,7 @@ export interface HistoryRecord {
   player_id: string;
   audio_file: string;
   dataset_label: string;
+  distance_label?: string;
   weapon_id: number | null;
   recognized_at: string;
 }

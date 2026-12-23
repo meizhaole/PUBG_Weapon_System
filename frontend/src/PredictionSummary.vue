@@ -75,6 +75,16 @@ const weaponDetails = computed(() => {
             result.prediction.label === 'nogun' ? '未识别到枪声。' : gameName
           }}
         </p>
+        <p
+          v-if="
+            result.prediction.model_name !== 'mock' &&
+            result.prediction.label !== 'nogun'
+          "
+          class="result-distance"
+        >
+          预估距离
+          <strong>{{ result.prediction.distance_text ?? '暂无法估计' }}</strong>
+        </p>
         <dl class="result-details">
           <div>
             <dt>原始标签</dt>
@@ -87,7 +97,7 @@ const weaponDetails = computed(() => {
             <dd>{{ value }}</dd>
           </div>
           <div v-if="result.prediction.confidence !== null">
-            <dt>置信度</dt>
+            <dt>武器置信度</dt>
             <dd>{{ result.prediction.confidence }}</dd>
           </div>
         </dl>
@@ -115,5 +125,21 @@ const weaponDetails = computed(() => {
 
 .prediction-summary-body :deep(.weapon-photo) {
   filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.5));
+}
+
+.result-distance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.result-distance strong {
+  color: var(--accent);
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
 }
 </style>

@@ -12,6 +12,8 @@ export default defineConfig({
         '.',
         '../outputs/formal/metrics.csv',
         '../outputs/formal/figures',
+        '../outputs/distance/metrics.csv',
+        '../outputs/distance/figures',
       ],
     },
   },

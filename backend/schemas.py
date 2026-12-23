@@ -54,6 +54,12 @@ class PredictionData(BaseModel):
     confidence: float | None
     model_name: str | None
     error: str | None
+    distance_label: str | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    distance_text: str | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 class WeaponData(BaseModel):
@@ -105,6 +111,9 @@ class HistoryData(BaseModel):
     # 旧存档可能只有编号及所属玩家。
     audio_file: str = ""
     dataset_label: str = ""
+    distance_label: str | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     weapon_id: int | None = None
     recognized_at: str = ""
 

@@ -1,0 +1,7 @@
+experiment,feature_set,n_features,accuracy,macro_precision,macro_recall,macro_f1,cv_macro_f1,selected_for_demo,best_params
+KNN_basic,basic,10,0.826945412311266,0.7224010952890803,0.7240724124967307,0.7193247472751841,0.7259984493679726,False,"{""classifier__n_neighbors"": 5, ""classifier__p"": 1, ""classifier__weights"": ""distance""}"
+RandomForest_basic,basic,10,0.8420441347270615,0.7533798871507701,0.7461316578519791,0.7464548701617346,0.7277000852572774,False,"{""classifier__max_depth"": null, ""classifier__max_features"": 0.5, ""classifier__min_samples_leaf"": 1}"
+SVM_basic,basic,10,0.8524970963995354,0.7693786233259917,0.7679667827769917,0.7665741835098537,0.785368439190773,False,"{""classifier__C"": 100, ""classifier__gamma"": 0.05}"
+KNN_basic_mfcc,basic_mfcc,36,0.8687572590011614,0.8002259889110843,0.7972430230971166,0.7976584039228273,0.7971505373317904,False,"{""classifier__n_neighbors"": 3, ""classifier__p"": 1, ""classifier__weights"": ""distance""}"
+RandomForest_basic_mfcc,basic_mfcc,36,0.8699186991869918,0.8117885047098722,0.7957741501911006,0.7992876405723403,0.7924797769081949,False,"{""classifier__max_depth"": null, ""classifier__max_features"": ""sqrt"", ""classifier__min_samples_leaf"": 1}"
+SVM_basic_mfcc,basic_mfcc,36,0.9105691056910569,0.8623186505834997,0.864319252092944,0.8629190726698223,0.861373806528657,True,"{""classifier__C"": 100, ""classifier__gamma"": 0.01}"

@@ -13,7 +13,7 @@ from pathlib import Path
 from secrets import token_hex
 from tempfile import NamedTemporaryFile
 from threading import RLock
-from typing import Literal, TypedDict, Unpack
+from typing import Literal, NotRequired, TypedDict, Unpack
 
 from openpyxl import load_workbook
 
@@ -82,6 +82,7 @@ class HistoryRecord(TypedDict):
     player_id: str
     audio_file: str
     dataset_label: str
+    distance_label: NotRequired[str]
     weapon_id: int | None
     recognized_at: str
 
@@ -484,7 +485,12 @@ class WeaponManager:
             return inventory.copy()
 
     def add_history(
-        self, player_id: str, audio_file: str, dataset_label: str
+        self,
+        player_id: str,
+        audio_file: str,
+        dataset_label: str,
+        *,
+        distance_label: str | None = None,
     ) -> HistoryRecord:
         """由系统分配记录 ID、记录时间并查询可选的武器 ID。"""
         with self._lock:
@@ -507,6 +513,8 @@ class WeaponManager:
                 "weapon_id": weapon.weapon_id if weapon is not None else None,
                 "recognized_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             }
+            if distance_label and dataset_label != "nogun":
+                record["distance_label"] = distance_label
             state = {
                 **self._state,
                 "history": [*history, record],
