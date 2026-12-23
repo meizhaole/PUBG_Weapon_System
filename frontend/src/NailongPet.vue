@@ -9,8 +9,8 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 type PetState = 'idle' | 'wave' | 'jump' | 'laugh';
 
-const PET_W = 96;
-const PET_H = 104;
+const PET_W = 144;
+const PET_H = 156;
 const STORAGE_KEY = 'nailong-pet-pos';
 
 const lines = [
@@ -34,6 +34,8 @@ const dragging = ref(false);
 const pos = ref<{ x: number; y: number } | null>(null);
 const petEl = ref<HTMLDivElement>();
 
+let greetingTimer = 0;
+let chatTimer = 0;
 let bubbleTimer = 0;
 let moved = false;
 let reactionIndex = 0;
@@ -132,10 +134,18 @@ onMounted(() => {
     /* 无本地存储时使用默认右下角 */
   }
   window.addEventListener('resize', onResize);
-  window.setTimeout(() => react('wave', '奶龙来啦，大吉大利！'), 900);
+  chatTimer = window.setInterval(() => {
+    if (!document.hidden && !dragging.value && !bubble.value) react();
+  }, 15000);
+  greetingTimer = window.setTimeout(
+    () => react('wave', '奶龙来啦，大吉大利！'),
+    900,
+  );
 });
 
 onBeforeUnmount(() => {
+  window.clearTimeout(greetingTimer);
+  window.clearInterval(chatTimer);
   window.clearTimeout(bubbleTimer);
   window.removeEventListener('resize', onResize);
 });
@@ -180,8 +190,8 @@ onBeforeUnmount(() => {
   right: 26px;
   bottom: 18px;
   z-index: 60;
-  width: 96px;
-  height: 104px;
+  width: 144px;
+  height: 156px;
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -205,10 +215,10 @@ onBeforeUnmount(() => {
 }
 
 .pet-sprite {
-  width: 96px;
-  height: 104px;
+  width: 144px;
+  height: 156px;
   background-image: url('./assets/pet/nailong.webp');
-  background-size: 768px 936px;
+  background-size: 1152px 1404px;
   background-repeat: no-repeat;
   filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.45));
   transition: transform 160ms ease;
@@ -222,7 +232,7 @@ onBeforeUnmount(() => {
   transform: scale(0.97);
 }
 
-/* 精灵动画：行号 × 104px，steps 按帧数推进 */
+/* 精灵动画：行号 × 156px，steps 按帧数推进 */
 .is-idle {
   animation: pet-idle 0.84s steps(6) infinite;
 }
@@ -233,7 +243,7 @@ onBeforeUnmount(() => {
   }
 
   to {
-    background-position: -576px 0;
+    background-position: -864px 0;
   }
 }
 
@@ -243,11 +253,11 @@ onBeforeUnmount(() => {
 
 @keyframes pet-wave {
   from {
-    background-position: 0 -312px;
+    background-position: 0 -468px;
   }
 
   to {
-    background-position: -384px -312px;
+    background-position: -576px -468px;
   }
 }
 
@@ -257,11 +267,11 @@ onBeforeUnmount(() => {
 
 @keyframes pet-jump {
   from {
-    background-position: 0 -416px;
+    background-position: 0 -624px;
   }
 
   to {
-    background-position: -480px -416px;
+    background-position: -720px -624px;
   }
 }
 
@@ -271,11 +281,11 @@ onBeforeUnmount(() => {
 
 @keyframes pet-laugh {
   from {
-    background-position: 0 -832px;
+    background-position: 0 -1248px;
   }
 
   to {
-    background-position: -576px -832px;
+    background-position: -864px -1248px;
   }
 }
 
