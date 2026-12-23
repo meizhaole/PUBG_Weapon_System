@@ -8,6 +8,7 @@ import { api, ApiError } from './api';
 import StatusAlert from './StatusAlert.vue';
 import type { Player, Weapon, WeaponPatch, WeaponSortField } from './types';
 import { useRequestState } from './useRequestState';
+import { formatFiringMode } from './formatFiringMode';
 import WeaponPhoto from './WeaponPhoto.vue';
 import { weaponPhotos } from './weaponPhotos';
 
@@ -283,7 +284,7 @@ function deleteWeapon() {
     </div>
 
     <p class="inventory-empty">
-      发射模式按原表展示。默认射速参考
+      默认射速参考
       <a href="https://pubg.com/en/news/4555" target="_blank" rel="noopener"
         >PUBG 22.2</a
       >（M16A4 单发/点射、AUG），其余四项参考
@@ -377,7 +378,7 @@ function deleteWeapon() {
             <th scope="row">{{ weapon.weapon_name }}</th>
             <td class="catalog-num">{{ weapon.damage ?? '未录入' }}</td>
             <td>{{ weapon.category ?? '未录入' }}</td>
-            <td>{{ weapon.firing_mode ?? '未录入' }}</td>
+            <td>{{ formatFiringMode(weapon.firing_mode) }}</td>
             <td v-if="hasFireRate" class="catalog-num">
               {{ weapon.fire_rate ?? '未录入' }}
             </td>
@@ -550,13 +551,21 @@ function deleteWeapon() {
 </template>
 
 <style scoped>
+table {
+  font-size: 1rem;
+}
+
+thead th {
+  font-size: 0.85rem;
+}
+
 .catalog-thumb {
-  width: 118px;
+  width: 180px;
 }
 
 .catalog-thumb :deep(.photo-plate) {
   display: block;
-  width: 108px;
+  width: clamp(128px, 13vw, 180px);
 }
 
 .catalog-no-photo {
@@ -567,7 +576,7 @@ function deleteWeapon() {
 .catalog-id,
 .catalog-num {
   font-family: var(--mono);
-  font-size: 0.82rem;
+  font-size: 1rem;
 }
 
 .catalog-id {

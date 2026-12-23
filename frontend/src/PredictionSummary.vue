@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { Inventory, PredictionResponse } from './types';
+import { formatFiringMode } from './formatFiringMode';
 import WeaponPhoto from './WeaponPhoto.vue';
 
 const props = defineProps<{
@@ -42,7 +43,7 @@ const weaponDetails = computed(() => {
 
   const details = [
     { label: '目录', value: '已收录' },
-    { label: '原表发射模式', value: weapon.firing_mode ?? '未录入' },
+    { label: '发射模式', value: formatFiringMode(weapon.firing_mode) },
     { label: '武器 ID', value: weapon.weapon_id },
     { label: '类别', value: weapon.category ?? '未录入' },
     { label: '伤害', value: weapon.damage ?? '未录入' },
