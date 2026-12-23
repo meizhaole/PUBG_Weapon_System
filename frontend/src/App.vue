@@ -241,6 +241,16 @@ onMounted(async () => {
 });
 
 onUnmounted(() => window.removeEventListener('hashchange', handleHashChange));
+
+const scenes = [
+  'c16e2f2d122cae77a1cbaca19263df0f2d2214fa',
+  'aa1c51a9b45c88e770b443d8d3cd28f3024b0760',
+  'bf9b3de5896d4ec7ef9531938b26946cded81fdf',
+].map(
+  (id) =>
+    `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/578080/${id}/ss_${id}.600x338.jpg?t=1796284799`,
+);
+const sceneIndex = ref(0);
 </script>
 
 <template>
@@ -332,14 +342,37 @@ onUnmounted(() => window.removeEventListener('hashchange', handleHashChange));
   <main v-else class="workspace">
     <div v-show="activeView === 'audio'" id="audio" class="workspace-view">
       <header id="overview" class="masthead workspace-banner">
+        <img
+          v-for="(src, i) in scenes"
+          :key="src"
+          :src="src"
+          alt=""
+          referrerpolicy="no-referrer"
+          class="scene-img"
+          :class="{ current: i === sceneIndex }"
+          @error="($event.target as HTMLImageElement).hidden = true"
+        />
         <div class="hero-copy">
           <p class="kicker">Acoustic Analysis // 01</p>
           <h1 id="workspace-heading" tabindex="-1">枪声<span>识别</span>台</h1>
           <span class="hero-sub">Live Fire Analysis</span>
           <p>上传 MP3，识别游戏武器并查看波形、频谱和音频特征。</p>
         </div>
-        <div class="eq" aria-hidden="true">
-          <i v-for="bar in 14" :key="bar" :style="{ '--bar': bar }"></i>
+        <div class="victory">
+          <strong>大吉大利，今晚吃鸡！</strong>
+          <span lang="en">WINNER WINNER CHICKEN DINNER!</span>
+        </div>
+        <div class="scene-picker" role="group" aria-label="切换横幅背景">
+          <button
+            v-for="(_, i) in scenes"
+            :key="i"
+            type="button"
+            :aria-label="`实景 B${i + 1}`"
+            :aria-pressed="sceneIndex === i"
+            @click="sceneIndex = i"
+          >
+            0{{ i + 1 }}
+          </button>
         </div>
       </header>
 
@@ -357,6 +390,12 @@ onUnmounted(() => window.removeEventListener('hashchange', handleHashChange));
                 <h2 id="mock-heading">模拟识别</h2>
                 <p>使用固定标签 <code>m4</code> 验证目录匹配。</p>
               </div>
+              <img
+                class="panel-extra"
+                src="./assets/scenes/extra.gif"
+                alt=""
+                draggable="false"
+              />
             </div>
             <ElButton :loading="mock.loading" @click="predictMock">
               运行模拟识别
