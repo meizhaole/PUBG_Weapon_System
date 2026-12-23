@@ -286,7 +286,13 @@ function deleteWeapon() {
       发射模式按原表展示。默认射速参考
       <a href="https://pubg.com/en/news/4555" target="_blank" rel="noopener"
         >PUBG 22.2</a
-      >（M16A4 单发/点射、AUG），其余未核实。
+      >（M16A4 单发/点射、AUG），其余四项参考
+      <a
+        href="https://gilosy.hatenadiary.jp/entry/3"
+        target="_blank"
+        rel="noopener"
+        >PUBG PC 2023 年 8 月数据</a
+      >。98K 按每发 1.55 秒折算，约 38.71 RPM，不含换弹。
     </p>
     <div class="player-form">
       <label

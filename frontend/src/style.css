@@ -568,9 +568,9 @@ dd {
 
 .access-workspace .masthead {
   align-self: center;
-  min-height: 480px;
+  min-height: 316px;
   border: 0;
-  padding-block: clamp(40px, 6vh, 90px);
+  padding-block: clamp(20px, 3vh, 40px);
 }
 
 .access-panel-wrap {
@@ -610,6 +610,100 @@ dd {
   transform: rotate(45deg);
 }
 
+/* ---------- 侦察影像相框 ---------- */
+.recon-frame {
+  position: relative;
+  grid-column: 1 / -1;
+  width: min(100%, 880px);
+  margin: 0 auto;
+  padding: 0;
+  border: 1px solid var(--edge-hi);
+  background: #0a0d09;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+  clip-path: polygon(
+    16px 0,
+    100% 0,
+    100% calc(100% - 16px),
+    calc(100% - 16px) 100%,
+    0 100%,
+    0 16px
+  );
+}
+
+.recon-frame img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1983 / 793;
+  object-fit: cover;
+  transform: scale(1.01);
+  transition: transform 600ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+.recon-frame:hover img {
+  transform: scale(1.035);
+}
+
+/* 扫描线与底部压暗 */
+.recon-frame::after {
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.025) 0 1px,
+      transparent 1px 3px
+    ),
+    linear-gradient(0deg, rgba(5, 7, 4, 0.55), transparent 22%);
+  content: '';
+  pointer-events: none;
+}
+
+.recon-head,
+.recon-foot {
+  position: absolute;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: rgba(7, 9, 6, 0.72);
+  color: var(--accent-hi);
+  font: 0.62rem var(--mono);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+.recon-head {
+  top: 0;
+  left: 0;
+  border-right: 1px solid var(--edge-hi);
+  border-bottom: 1px solid var(--edge-hi);
+}
+
+.recon-foot {
+  right: 0;
+  bottom: 0;
+  border-top: 1px solid var(--edge-hi);
+  border-left: 1px solid var(--edge-hi);
+  color: var(--muted);
+}
+
+.recon-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--danger);
+  box-shadow: 0 0 8px var(--danger);
+  animation: led-blink 1.6s ease-in-out infinite;
+}
+
+@media (max-width: 960px) {
+  .recon-frame {
+    width: 100%;
+  }
+}
+
 /* ---------- 英雄区 ---------- */
 .masthead {
   position: relative;
@@ -622,8 +716,8 @@ dd {
 
 .hero-logo {
   width: auto;
-  height: clamp(44px, 6vw, 68px);
-  margin-bottom: 26px;
+  height: clamp(38px, 5vw, 56px);
+  margin-bottom: 18px;
   filter: drop-shadow(0 2px 14px rgba(242, 169, 0, 0.35));
 }
 
@@ -1258,6 +1352,15 @@ input[type='file']:not(:disabled)::file-selector-button:hover {
 
 .feature-select {
   width: 168px;
+}
+
+/* 试听播放器 · 战术电台风 */
+.upload-controls audio {
+  display: block;
+  margin: 0 0 12px;
+  border: 1px solid #4a5040;
+  background: #0a0d09;
+  filter: saturate(0.7) brightness(0.94);
 }
 
 /* ---------- 识别结果 ---------- */

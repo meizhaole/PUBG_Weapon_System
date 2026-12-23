@@ -104,7 +104,7 @@ class InterfaceTests(unittest.TestCase):
             workbook.active.append(("Number", "Name", "Damage"))
             workbook.active.append((6, "98K", 40))
             workbook.active.append((2, "M416", 40))
-            workbook.save(root / "data" / "Arms.xlsx")
+            workbook.save(root / "data" / "Arms_v1.xlsx")
             workbook.close()
 
             manager = WeaponManager(root)

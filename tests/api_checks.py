@@ -39,7 +39,7 @@ class ApiTests(unittest.TestCase):
         workbook.active.append(("Number", "Name", "Damage"))
         for index, name in enumerate(("M249", "M416", "M16A4", "AUG", "AKM", "98K"), 1):
             workbook.active.append((index, name, 40))
-        workbook.save(self.project_dir / "data" / "Arms.xlsx")
+        workbook.save(self.project_dir / "data" / "Arms_v1.xlsx")
         workbook.close()
         self.enterContext(patch("algorithms.predict.ROOT", self.project_dir))
         self.enterContext(patch.dict("os.environ", {"PUBG_CATALOG_ADMIN_IDS": ""}))

@@ -7,7 +7,7 @@ Vue 页面通过 FastAPI 提供玩家登录、自己的武器库存管理、MP3 
 ```mermaid
 flowchart LR
     Vue[Vue 联调页] -->|HTTP /api/v2| API[FastAPI]
-    API --> Catalog[WeaponManager 与 Arms.xlsx]
+    API --> Catalog[WeaponManager 与 Arms_v1.xlsx]
     API --> Players[玩家账号与库存 data/state.json]
     API --> Mock[已有模拟预测]
     API --> Algorithms[B 的音频函数与 C 的预测函数]
@@ -51,7 +51,7 @@ npm.cmd run dev
 
 ## 演示账号与库存
 
-课程表 `data/Arms.xlsx` 随仓库提供。首次运行 FastAPI 后，使用下面的课堂演示账号登录。预配账号覆盖课程目录的三个武器类别，每类一把。
+目录仅从 `data/Arms_v1.xlsx` 初始化，已有目录优先从存档恢复。`data/Arms.xlsx` 只作原始资料保留。首次运行 FastAPI 后，使用下面的课堂演示账号登录。预配账号覆盖课程目录的三个武器类别，每类一把。
 
 | 玩家账号 | 演示密码 | 初始库存 | 右上角头像 |
 | --- | --- | --- | --- |
@@ -125,7 +125,7 @@ Copy-Item -LiteralPath 'outputs/distance/models/best_model.joblib', 'outputs/dis
 
 ## 课程数据与交接产物
 
-仓库的 `data/` 包含 `Arms.xlsx`、`train_selected_features.csv` 和 `test_selected_features.csv`。原始录音不纳入仓库，需按组内约定取得后放在 `data/gun_sound_v2/` 的 `gun_sound_train/` 和 `gun_sound_test/` 子目录；该目录已加入 `.gitignore`。
+仓库的 `data/` 包含 `Arms_v1.xlsx`、`train_selected_features.csv` 和 `test_selected_features.csv`。原始录音不纳入仓库，需按组内约定取得后放在 `data/gun_sound_v2/` 的 `gun_sound_train/` 和 `gun_sound_test/` 子目录；该目录已加入 `.gitignore`。
 
 课程演示可以先把少量老师提供的测试 MP3 集中到本地文件夹，在现有页面点“选择 MP3 文件”上传。[音频演示方案](doc/02-INTERFACE.md#课程演示的音频选择)
 

@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MODEL_FILES = ("models/best_model.joblib", "models/feature_columns.json")
 DEMO_FILES = (
-    "data/Arms.xlsx",
+    "data/Arms_v1.xlsx",
     "data/gun_sound_v2/gun_sound_test/m4_0m_center_0366.mp3",
     *MODEL_FILES,
 )

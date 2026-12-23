@@ -21,7 +21,7 @@ class CatalogChecks(unittest.TestCase):
         (self.root / "data").mkdir()
         self.label_path = self.root / "config" / "label_map.json"
         self.state_path = self.root / "data" / "state.json"
-        self.catalog_path = self.root / "data" / "Arms.xlsx"
+        self.catalog_path = self.root / "data" / "Arms_v1.xlsx"
         self.label_path.write_text(json.dumps({"m4": 2, "extra": 9}), encoding="utf-8")
         titles = ("M249", "M416", "M16A4", "AUG", "AKM", "98K")
         self.write_catalog(
@@ -32,7 +32,7 @@ class CatalogChecks(unittest.TestCase):
     def write_catalog(self, rows):
         with closing(Workbook()) as workbook:
             sheet = workbook.active
-            sheet.append(("Number", "Name", "Damage"))
+            sheet.append(("Number", "Name", "Damage", "FiringMode", "FireRate"))
             for row in rows:
                 sheet.append(row)
             workbook.save(self.catalog_path)
@@ -50,13 +50,9 @@ class CatalogChecks(unittest.TestCase):
 
     def test_course_modes_and_rates(self):
         self.write_catalog(
-            [(3, "M16A4", 40, "{single, auto}"), (6, "98K", 79, "{single}")]
+            [(3, "M16A4", 40, "{single, auto}", 800), (6, "98K", 79, "{single}", None)]
         )
-        with closing(Workbook()) as book:
-            book.active.append(("Number", "Name", "FireRate"))
-            book.active.append((3, "M16A4", 800))
-            book.active.append((6, "Other", 100))
-            book.save(self.catalog_path.with_name("Arms_v1.xlsx"))
+        (self.root / "data" / "Arms.xlsx").write_bytes(b"ignored original")
         manager = self.start_manager()
         self.assertEqual(
             [(w.firing_mode, w.fire_rate) for w in manager.list_weapons()],

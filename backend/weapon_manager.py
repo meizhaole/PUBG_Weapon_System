@@ -136,7 +136,7 @@ class WeaponManager:
         )
         self._weapons: dict[int, Weapon] = {}
         self.state_path = project_dir / "data" / "state.json"
-        self._catalog_path = project_dir / "data" / "Arms.xlsx"
+        self._catalog_path = project_dir / "data" / "Arms_v1.xlsx"
         self._lock = RLock()
         self._state: dict = {}
         self._roster = _PlayerState()
@@ -149,26 +149,19 @@ class WeaponManager:
         weapons: dict[int, Weapon] = {}
         if not self._catalog_path.is_file():
             return weapons
-        rates = {}
-        supplement = self._catalog_path.with_name("Arms_v1.xlsx")
-        if supplement.is_file():
-            with closing(
-                load_workbook(supplement, read_only=True, data_only=True)
-            ) as book:
-                rows = book.active.iter_rows(values_only=True)
-                header = next(rows, ())
-                if "FireRate" in header:
-                    index = header.index("FireRate")
-                    for row in rows:
-                        rate = row[index]
-                        if type(rate) in (int, float) and isfinite(rate) and rate >= 0:
-                            rates[(row[0], row[1])] = rate
         with closing(
             load_workbook(self._catalog_path, read_only=True, data_only=True)
         ) as workbook:
-            for weapon_id, name, damage, mode in workbook.active.iter_rows(
-                min_row=2, max_col=4, values_only=True
-            ):
+            rows = workbook.active.iter_rows(values_only=True)
+            header = next(rows, ())
+            mode_col = header.index("FiringMode") if "FiringMode" in header else None
+            rate_col = header.index("FireRate") if "FireRate" in header else None
+            for row in rows:
+                weapon_id, name, damage = (row + (None, None, None))[:3]
+                mode = row[mode_col] if mode_col is not None else None
+                rate = row[rate_col] if rate_col is not None else None
+                if type(rate) not in (int, float) or not isfinite(rate) or rate < 0:
+                    rate = None
                 if (
                     type(weapon_id) is int
                     and weapon_id > 0
@@ -183,7 +176,7 @@ class WeaponManager:
                         name,
                         damage,
                         category,
-                        rates.get((weapon_id, name)),
+                        rate,
                         firing_mode or None,
                     )
         return weapons
@@ -311,7 +304,10 @@ class WeaponManager:
                 weapons = self._load_catalog()
             elif any(
                 (key, item.weapon_name) in COURSE_CATEGORIES
-                and "firing_mode" not in state["weapons"][str(key)]
+                and (
+                    "firing_mode" not in state["weapons"][str(key)]
+                    or (item.fire_rate is None and not state.get("course_rates_loaded"))
+                )
                 for key, item in weapons.items()
             ):
                 # 旧存档只补同编号、同名的课程条目，保留玩家维护的数据。
@@ -320,11 +316,11 @@ class WeaponManager:
                     if (
                         current
                         and current.weapon_name == original.weapon_name
-                        and "firing_mode" not in state["weapons"][str(key)]
+                        and (key, current.weapon_name) in COURSE_CATEGORIES
                     ):
                         weapons[key] = replace(
                             current,
-                            firing_mode=original.firing_mode,
+                            firing_mode=current.firing_mode or original.firing_mode,
                             fire_rate=original.fire_rate
                             if current.fire_rate is None
                             else current.fire_rate,
@@ -377,6 +373,7 @@ class WeaponManager:
             **self._state,
             "weapons": self._serialize_weapons(weapons),
             "weapons_initialized": True,
+            "course_rates_loaded": self._catalog_path.is_file(),
         }
         if self._roster.players and "players" not in state:
             state.update(asdict(self._roster))

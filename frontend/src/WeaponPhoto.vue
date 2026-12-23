@@ -27,7 +27,9 @@ const photo = computed(() => weaponPhotos.get(props.name.trim().toUpperCase()));
     </span>
     <figcaption v-if="!bare">
       <span class="photo-source-label">图鉴来源</span>
-      <a :href="photo.source" target="_blank" rel="noopener">PUBG Planet</a>
+      <a :href="photo.source" target="_blank" rel="noopener">{{
+        photo.label
+      }}</a>
     </figcaption>
   </figure>
   <div v-else-if="inventory" class="inventory-photo-placeholder">
@@ -45,14 +47,32 @@ figure {
   width: 100%;
 }
 
+/* 枪械工坊展示位：深色碳纤底 + 展柜聚光灯 + 琥珀辉光 */
 .photo-plate {
   position: relative;
-  display: block;
+  display: grid;
   overflow: hidden;
-  border: 1px solid #6b675a;
+  place-items: center;
+  border: 1px solid #3a4033;
   background:
-    radial-gradient(ellipse 90% 80% at 50% 38%, #efece0, #cfccc0 68%, #b3b0a2),
-    #d8d5c9;
+    radial-gradient(
+      ellipse 58% 78% at 50% 42%,
+      rgba(255, 226, 168, 0.34),
+      rgba(242, 169, 0, 0.1) 52%,
+      transparent 72%
+    ),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), transparent 45%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(190, 205, 160, 0.04) 0 1px,
+      transparent 1px 26px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(190, 205, 160, 0.04) 0 1px,
+      transparent 1px 26px
+    ),
+    linear-gradient(168deg, #2e3429 0%, #181d14 58%, #10130d 100%);
   clip-path: polygon(
     10px 0,
     100% 0,
@@ -63,36 +83,17 @@ figure {
   );
 }
 
-/* 战术网格衬线 */
-.photo-plate::before {
-  position: absolute;
-  inset: 0;
-  background:
-    repeating-linear-gradient(
-      90deg,
-      rgba(60, 58, 44, 0.12) 0 1px,
-      transparent 1px 22px
-    ),
-    repeating-linear-gradient(
-      0deg,
-      rgba(60, 58, 44, 0.12) 0 1px,
-      transparent 1px 22px
-    );
-  content: '';
-  pointer-events: none;
-}
-
-/* 底部琥珀瞄准线 */
+/* 底部瞄准基线 */
 .photo-plate::after {
   position: absolute;
-  right: 12%;
-  bottom: 5px;
-  left: 12%;
+  right: 10%;
+  bottom: 6px;
+  left: 10%;
   height: 2px;
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(176, 116, 4, 0.65),
+    rgba(242, 169, 0, 0.55),
     transparent
   );
   content: '';
@@ -102,7 +103,11 @@ img {
   position: relative;
   display: block;
   width: 100%;
+  height: 100%;
   object-fit: contain;
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.65))
+    drop-shadow(0 0 16px rgba(242, 169, 0, 0.22)) brightness(1.18) saturate(1.1)
+    contrast(1.06);
 }
 
 figcaption {
@@ -132,14 +137,17 @@ a:hover {
 }
 
 .weapon-photo {
-  flex: 1 1 210px;
+  flex: 1 1 220px;
   min-width: 0;
-  max-width: 360px;
+  max-width: 380px;
+}
+
+.weapon-photo .photo-plate {
+  aspect-ratio: 2 / 1;
 }
 
 .weapon-photo img {
-  aspect-ratio: 5 / 2;
-  padding: 8px 10px;
+  padding: 12px 18px 16px;
 }
 
 .weapon-photo figcaption {
@@ -151,9 +159,12 @@ a:hover {
   border-radius: 0;
 }
 
-.inventory-photo img {
+.inventory-photo .photo-plate {
   aspect-ratio: 12 / 5;
-  padding: 16px 18px;
+}
+
+.inventory-photo img {
+  padding: 14px 22px 18px;
 }
 
 .inventory-photo-placeholder {
@@ -180,11 +191,25 @@ a:hover {
 
 /* 目录表格中的紧凑缩略图 */
 .photo-bare .photo-plate {
-  border-color: #57544a;
+  border-color: #333830;
+  clip-path: polygon(
+    6px 0,
+    100% 0,
+    100% calc(100% - 6px),
+    calc(100% - 6px) 100%,
+    0 100%,
+    0 6px
+  );
 }
 
 .photo-bare img {
   aspect-ratio: 12 / 5;
-  padding: 4px 8px;
+  padding: 3px 8px 6px;
+}
+
+.photo-bare .photo-plate::after {
+  right: 16%;
+  left: 16%;
+  bottom: 3px;
 }
 </style>

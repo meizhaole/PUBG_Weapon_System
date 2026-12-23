@@ -6,6 +6,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { api, ApiError } from './api';
 import stockedPlayerAvatar from './assets/avatars/demo-20260001.webp';
 import emptyPlayerAvatar from './assets/avatars/demo-20260002.webp';
+import radarOutpost from './assets/radar-outpost.webp';
 import brandLogo from './assets/scenes/brand-mark-wide.webp';
 import AudioWorkspace from './AudioWorkspace.vue';
 import HistoryPanel from './HistoryPanel.vue';
@@ -322,6 +323,15 @@ onUnmounted(() => window.removeEventListener('hashchange', handleHashChange));
         @login="setPlayer"
       />
     </div>
+    <figure class="recon-frame" aria-label="艾伦格雷达前哨站侦察影像">
+      <span class="recon-head" aria-hidden="true">
+        <i class="recon-dot"></i>REC · ERANGEL RECON 07
+      </span>
+      <img :src="radarOutpost" alt="艾伦格雷达前哨站，侦察兵守望雷达塔" />
+      <span class="recon-foot" aria-hidden="true">
+        RADAR OUTPOST // GRID 47.2N · 能见度良好
+      </span>
+    </figure>
     <footer class="ticker" aria-hidden="true">
       <span>Erangel Tactical Network</span>
       <span>Signal Acquired</span>
